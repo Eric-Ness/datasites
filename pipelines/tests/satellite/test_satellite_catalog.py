@@ -358,3 +358,18 @@ def test_validation_blocks_impossible_inclinations(store):
     blocked = run_dataset(contract, store, fetcher=upstream, now=NOW)
     assert blocked.outcome == "blocked"
     assert any(e.startswith("inclination_deg: 1 values outside [0.0, 180.0]") for e in blocked.report.errors)
+
+
+def currentcat_line(jcat: bytes) -> bytes:
+    return next(line for line in fixture("gcat_currentcat.tsv").split(b"\n") if line.startswith(jcat))
+
+
+def test_a_jcat_repeated_in_currentcat_does_not_repeat_the_object():
+    # 2026-11-29: two repeated JCATs left 4 rows sharing a key and blocked the catalog.
+    raw = gcat_raw(gcat_catalog)
+    line = currentcat_line(b"S00001")
+    revised = line.replace(b"Reentered Earth atmosphere", b"Reentered", 1)
+    raw["currentcat"] = raw["currentcat"].rstrip(b"\n") + b"\n" + line + b"\n" + revised + b"\n"
+    with pytest.warns(DataWarning, match="currentcat: S00001 listed more than once with different fields; kept the first row"):
+        table = gcat_catalog.transform(raw)
+    assert len(table) == len(catalog()) and table["jcat"].is_unique().all()
