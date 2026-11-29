@@ -213,7 +213,10 @@ def _follow_hosts(table: pl.DataFrame) -> pl.DataFrame:
 
 def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     main = _main(raw)
-    current = read_tsv(raw["currentcat"], "currentcat").select(
+    # currentcat is joined per JCAT, so a JCAT repeated there would repeat the object. On 2026-11-29 satcat100k
+    # listed S100518 and S100519 twice, and the joined table came out with 4 rows sharing a key: the same two
+    # JCATs repeated in currentcat, the only per-JCAT join that isn't already one row per JCAT.
+    current = _one_row_per_jcat(read_tsv(raw["currentcat"], "currentcat"), "currentcat").select(
         "JCAT", *[pl.col(f).alias(f"c_{f}") for f in CURRENT_FIELDS]
     ).with_columns(pl.lit(True).alias("c_present"))
     table = main.join(_latest_phases(raw), on="JCAT", how="left").join(current, on="JCAT", how="left")
