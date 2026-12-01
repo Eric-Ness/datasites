@@ -4,6 +4,9 @@ name: ingest-climate
 # most days this is a few 304s and a 9-byte procdate.txt. The heavy days are planned:
 #   - county-climate rebuilds once a month when NCEI reissues nClimDiv (~20M rows, ~3 GB of output files);
 #   - world-capitals is due weekly (check_every P7D) and makes ~200 paced NASA POWER requests (temperature only) (~12 min).
+# --alert-after 2: a source that is down for one run (NCEI answered 503 to every retry on 2026-12-01) keeps its last
+# version without failing the job; the second miss in a row does. Other errors fail it at once. nClimDiv changes
+# monthly, so a day's delay costs nothing.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 
@@ -70,6 +73,7 @@ jobs:
           uv run --frozen datasites run "${{ inputs.dataset || 'climatedata' }}"
           --target "${{ inputs.target || 'production' }}"
           ${{ inputs.force && '--force' || '' }}
+          --alert-after 2
           --summary "$GITHUB_STEP_SUMMARY"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
