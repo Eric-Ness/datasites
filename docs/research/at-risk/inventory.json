@@ -1,0 +1,1198 @@
+{
+ "checked": "2026-12-02",
+ "user_agent": "datasites-client",
+ "datasets": [
+  {
+   "id": "ejscreen",
+   "title": "EPA EJScreen",
+   "publisher": "US EPA",
+   "state": "removed by publisher; archived",
+   "site": "healthdata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.epa.gov/ejscreen",
+     "role": "official page",
+     "status": 404
+    },
+    {
+     "url": "https://gaftp.epa.gov/EJScreen/",
+     "role": "official downloads",
+     "status": 404
+    },
+    {
+     "url": "https://zenodo.org/api/records/14767363",
+     "role": "archive: all years 2015-2024, MD5 per file",
+     "status": 200
+    },
+    {
+     "url": "https://screening-tools.com/epa-ejscreen",
+     "role": "reconstructed tool (PEDP)",
+     "status": 200
+    },
+    {
+     "url": "https://dataverse.harvard.edu/api/datasets/:persistentId?persistentId=doi:10.7910/DVN/JISNPL",
+     "role": "archive: extracted data",
+     "status": 200
+    }
+   ],
+   "estimated_bytes": 24755290887,
+   "size_basis": "sum of the Zenodo record's file sizes",
+   "claims": [
+    {
+     "text": "The official page and download server answer 404.",
+     "label": "verified",
+     "basis": "HEAD requests 2026-12-02"
+    },
+    {
+     "text": "Zenodo 14767363 holds one ZIP per year 2015-2024 with MD5 checksums.",
+     "label": "verified",
+     "basis": "Zenodo API"
+    },
+    {
+     "text": "Internet Archive item fed-archive-epa-combined-2026 says 2015-2024 but its file list has no 2019.zip; the years it has match Zenodo's byte sizes.",
+     "label": "verified",
+     "basis": "archive.org metadata API"
+    },
+    {
+     "text": "The Wayback Machine lists 311 captured EJScreen files for 2015-2024, 23.3 GB compressed.",
+     "label": "verified",
+     "basis": "CDX API; capture integrity not checked"
+    },
+    {
+     "text": "EPA removed it on 2025-02-05.",
+     "label": "unconfirmed",
+     "basis": "docs/research/03, secondary sources"
+    }
+   ]
+  },
+  {
+   "id": "eji",
+   "title": "CDC/ATSDR Environmental Justice Index",
+   "publisher": "CDC/ATSDR",
+   "state": "available",
+   "site": "healthdata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html",
+     "role": "official page",
+     "status": 200
+    },
+    {
+     "url": "https://eji.cdc.gov/Documents/Data/2022/2022_CSV/EJI_2022_United_States_CSV.zip",
+     "role": "official 2022",
+     "status": 200,
+     "bytes": 16750122
+    },
+    {
+     "url": "https://eji.cdc.gov/Documents/Data/2022/2022_DBS/EJI_2022_United_States_GDB.zip",
+     "role": "official 2022",
+     "status": 200,
+     "bytes": 61624207
+    },
+    {
+     "url": "https://eji.cdc.gov/Documents/Data/2024/2024_CSV/EJI_2024_United_States_CSV.zip",
+     "role": "official 2024",
+     "status": 200,
+     "bytes": 24886251
+    },
+    {
+     "url": "https://eji.cdc.gov/Documents/Data/2024/2024_DBS/EJI_2024_United_States_GDB.zip",
+     "role": "official 2024",
+     "status": 200,
+     "bytes": 77284059
+    },
+    {
+     "url": "https://zenodo.org/api/records/14675861",
+     "role": "archive 2025-01-15",
+     "status": 200
+    }
+   ],
+   "estimated_bytes": 337302147,
+   "size_basis": "four official files plus the Zenodo record (156.8 MB)",
+   "claims": [
+    {
+     "text": "Both editions (2022 and 2024) download from eji.cdc.gov.",
+     "label": "verified",
+     "basis": "HEAD requests 2026-12-02"
+    },
+    {
+     "text": "The official 2024 geodatabase has the same size as the 2025-01-15 Zenodo copy.",
+     "label": "verified",
+     "basis": "byte sizes only, hashes not compared"
+    },
+    {
+     "text": "It was removed in early 2025 and restored by court order.",
+     "label": "unconfirmed",
+     "basis": "secondary sources"
+    }
+   ]
+  },
+  {
+   "id": "tri",
+   "title": "EPA Toxics Release Inventory",
+   "publisher": "US EPA",
+   "state": "available; tools degraded",
+   "site": "airdata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-data-files-calendar-years-1987-present",
+     "role": "official Basic page",
+     "status": 200
+    },
+    {
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2024.zip",
+     "role": "official Basic Plus 2024",
+     "status": 200,
+     "bytes": 49921636
+    },
+    {
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1987.zip",
+     "role": "official Basic Plus 1987",
+     "status": 200,
+     "bytes": 57443797
+    }
+   ],
+   "files": [
+    {
+     "file": "1987",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1987.zip",
+     "status": 200,
+     "bytes": 57443797,
+     "last_modified": "Fri, 14 Nov 2025 17:40:16 GMT"
+    },
+    {
+     "file": "1988",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1988.zip",
+     "status": 200,
+     "bytes": 58814928,
+     "last_modified": "Fri, 14 Nov 2025 17:41:13 GMT"
+    },
+    {
+     "file": "1989",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1989.zip",
+     "status": 200,
+     "bytes": 63967778,
+     "last_modified": "Mon, 17 Nov 2025 13:33:46 GMT"
+    },
+    {
+     "file": "1990",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1990.zip",
+     "status": 200,
+     "bytes": 60374005,
+     "last_modified": "Fri, 14 Nov 2025 17:43:09 GMT"
+    },
+    {
+     "file": "1991",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1991.zip",
+     "status": 200,
+     "bytes": 61626277,
+     "last_modified": "Fri, 14 Nov 2025 17:44:17 GMT"
+    },
+    {
+     "file": "1992",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1992.zip",
+     "status": 200,
+     "bytes": 60318765,
+     "last_modified": "Fri, 14 Nov 2025 17:45:23 GMT"
+    },
+    {
+     "file": "1993",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1993.zip",
+     "status": 200,
+     "bytes": 64864427,
+     "last_modified": "Mon, 17 Nov 2025 13:35:21 GMT"
+    },
+    {
+     "file": "1994",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1994.zip",
+     "status": 200,
+     "bytes": 61289308,
+     "last_modified": "Mon, 17 Nov 2025 13:37:30 GMT"
+    },
+    {
+     "file": "1995",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1995.zip",
+     "status": 200,
+     "bytes": 58313739,
+     "last_modified": "Fri, 14 Nov 2025 17:46:21 GMT"
+    },
+    {
+     "file": "1996",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1996.zip",
+     "status": 200,
+     "bytes": 59350648,
+     "last_modified": "Mon, 17 Nov 2025 13:38:52 GMT"
+    },
+    {
+     "file": "1997",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1997.zip",
+     "status": 200,
+     "bytes": 55434084,
+     "last_modified": "Fri, 14 Nov 2025 17:47:23 GMT"
+    },
+    {
+     "file": "1998",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1998.zip",
+     "status": 200,
+     "bytes": 65564278,
+     "last_modified": "Fri, 14 Nov 2025 17:48:07 GMT"
+    },
+    {
+     "file": "1999",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_1999.zip",
+     "status": 200,
+     "bytes": 62618745,
+     "last_modified": "Fri, 14 Nov 2025 17:49:18 GMT"
+    },
+    {
+     "file": "2000",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2000.zip",
+     "status": 200,
+     "bytes": 65537971,
+     "last_modified": "Fri, 14 Nov 2025 17:49:55 GMT"
+    },
+    {
+     "file": "2001",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2001.zip",
+     "status": 200,
+     "bytes": 69245633,
+     "last_modified": "Fri, 14 Nov 2025 18:21:49 GMT"
+    },
+    {
+     "file": "2002",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2002.zip",
+     "status": 200,
+     "bytes": 67973333,
+     "last_modified": "Fri, 14 Nov 2025 18:22:45 GMT"
+    },
+    {
+     "file": "2003",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2003.zip",
+     "status": 200,
+     "bytes": 72409723,
+     "last_modified": "Mon, 17 Nov 2025 13:41:05 GMT"
+    },
+    {
+     "file": "2004",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2004.zip",
+     "status": 200,
+     "bytes": 65105247,
+     "last_modified": "Fri, 14 Nov 2025 18:23:32 GMT"
+    },
+    {
+     "file": "2005",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2005.zip",
+     "status": 200,
+     "bytes": 53283248,
+     "last_modified": "Fri, 14 Nov 2025 18:24:13 GMT"
+    },
+    {
+     "file": "2006",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2006.zip",
+     "status": 200,
+     "bytes": 54693494,
+     "last_modified": "Mon, 17 Nov 2025 13:42:15 GMT"
+    },
+    {
+     "file": "2007",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2007.zip",
+     "status": 200,
+     "bytes": 38938560,
+     "last_modified": "Mon, 17 Nov 2025 13:42:58 GMT"
+    },
+    {
+     "file": "2008",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2008.zip",
+     "status": 200,
+     "bytes": 35989577,
+     "last_modified": "Fri, 14 Nov 2025 18:24:51 GMT"
+    },
+    {
+     "file": "2009",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2009.zip",
+     "status": 200,
+     "bytes": 61120021,
+     "last_modified": "Fri, 14 Nov 2025 18:25:39 GMT"
+    },
+    {
+     "file": "2010",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2010_0.zip",
+     "status": 200,
+     "bytes": 63502157,
+     "last_modified": "Fri, 14 Nov 2025 18:27:31 GMT"
+    },
+    {
+     "file": "2011",
+     "url": "https://www.epa.gov/system/files/other-files/2026-01/us_2011.zip",
+     "status": 200,
+     "bytes": 64955252,
+     "last_modified": "Fri, 23 Jan 2026 17:37:48 GMT"
+    },
+    {
+     "file": "2012",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2012.zip",
+     "status": 200,
+     "bytes": 69032000,
+     "last_modified": "Mon, 17 Nov 2025 13:44:06 GMT"
+    },
+    {
+     "file": "2013",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2013.zip",
+     "status": 200,
+     "bytes": 67705480,
+     "last_modified": "Fri, 14 Nov 2025 18:28:14 GMT"
+    },
+    {
+     "file": "2014",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2014.zip",
+     "status": 200,
+     "bytes": 41947630,
+     "last_modified": "Fri, 14 Nov 2025 18:28:56 GMT"
+    },
+    {
+     "file": "2015",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2015.zip",
+     "status": 200,
+     "bytes": 67410009,
+     "last_modified": "Fri, 14 Nov 2025 18:29:49 GMT"
+    },
+    {
+     "file": "2016",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2016.zip",
+     "status": 200,
+     "bytes": 66508555,
+     "last_modified": "Fri, 14 Nov 2025 18:40:11 GMT"
+    },
+    {
+     "file": "2017",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2017.zip",
+     "status": 200,
+     "bytes": 58169566,
+     "last_modified": "Mon, 17 Nov 2025 13:45:49 GMT"
+    },
+    {
+     "file": "2018",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2018.zip",
+     "status": 200,
+     "bytes": 46103538,
+     "last_modified": "Fri, 14 Nov 2025 18:41:17 GMT"
+    },
+    {
+     "file": "2019",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2019.zip",
+     "status": 200,
+     "bytes": 63826975,
+     "last_modified": "Mon, 17 Nov 2025 13:46:44 GMT"
+    },
+    {
+     "file": "2020",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2020.zip",
+     "status": 200,
+     "bytes": 62568354,
+     "last_modified": "Fri, 14 Nov 2025 18:42:18 GMT"
+    },
+    {
+     "file": "2021",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2021.zip",
+     "status": 200,
+     "bytes": 43471652,
+     "last_modified": "Fri, 14 Nov 2025 18:43:33 GMT"
+    },
+    {
+     "file": "2022",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2022.zip",
+     "status": 200,
+     "bytes": 63164996,
+     "last_modified": "Fri, 14 Nov 2025 18:44:15 GMT"
+    },
+    {
+     "file": "2023",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2023.zip",
+     "status": 200,
+     "bytes": 65156803,
+     "last_modified": "Fri, 14 Nov 2025 18:45:33 GMT"
+    },
+    {
+     "file": "2024",
+     "url": "https://www.epa.gov/system/files/other-files/2025-11/us_2024.zip",
+     "status": 200,
+     "bytes": 49921636,
+     "last_modified": "Fri, 14 Nov 2025 18:46:10 GMT"
+    }
+   ],
+   "estimated_bytes": 2267722189,
+   "size_basis": "Content-Length of 38 yearly Basic Plus ZIPs",
+   "claims": [
+    {
+     "text": "All 38 yearly Basic Plus ZIPs, 1987-2024, download.",
+     "label": "verified",
+     "basis": "HEAD requests 2026-12-02"
+    },
+    {
+     "text": "The Basic file for 2024 answers GET (60,550,684 bytes); HEAD on the same URL answers 500.",
+     "label": "verified",
+     "basis": "requests 2026-12-02"
+    },
+    {
+     "text": "Reporting year 2024 is the newest; EPA lists it as processed through 2025-11-05.",
+     "label": "verified",
+     "basis": "EPA TRI data and tools page"
+    },
+    {
+     "text": "TRI Explorer has been offline since 2026-11-04.",
+     "label": "verified",
+     "basis": "EPA TRI data and tools page"
+    },
+    {
+     "text": "No reporting year 2025 dataset has been released.",
+     "label": "unconfirmed",
+     "basis": "absence from EPA pages read; absence is not proof"
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "title": "EPA ECHO",
+   "publisher": "US EPA",
+   "state": "available",
+   "site": "waterdata and airdata (proposed)",
+   "sources": [
+    {
+     "url": "https://echo.epa.gov/tools/data-downloads",
+     "role": "official page",
+     "status": 200
+    },
+    {
+     "url": "https://echo.epa.gov/files/echodownloads/afs_downloads.zip",
+     "role": "official, legacy air system frozen 2019",
+     "status": 200,
+     "bytes": 124242285
+    }
+   ],
+   "files": [
+    {
+     "file": "ALL_CSO_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/ALL_CSO_downloads.zip",
+     "status": 200,
+     "bytes": 307950,
+     "last_modified": "Sat, 28 Nov 2026 15:47:03 GMT"
+    },
+    {
+     "file": "ICIS-AIR_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/ICIS-AIR_downloads.zip",
+     "status": 200,
+     "bytes": 70079145,
+     "last_modified": "Sun, 29 Nov 2026 06:06:41 GMT"
+    },
+    {
+     "file": "POLL_RPT_COMBINED_EMISSIONS.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/POLL_RPT_COMBINED_EMISSIONS.zip",
+     "status": 200,
+     "bytes": 196937624,
+     "last_modified": "Sun, 29 Nov 2026 05:35:46 GMT"
+    },
+    {
+     "file": "SDWA_latest_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/SDWA_latest_downloads.zip",
+     "status": 200,
+     "bytes": 558010511,
+     "last_modified": "Wed, 14 Oct 2026 01:15:30 GMT"
+    },
+    {
+     "file": "SDWA_system_search_download.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/SDWA_system_search_download.zip",
+     "status": 200,
+     "bytes": 34972222,
+     "last_modified": "Fri, 23 Oct 2026 13:49:31 GMT"
+    },
+    {
+     "file": "afs_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/afs_downloads.zip",
+     "status": 200,
+     "bytes": 124242285,
+     "last_modified": "Wed, 22 May 2019 16:59:10 GMT"
+    },
+    {
+     "file": "aim_triggering_events_dl.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/aim_triggering_events_dl.zip",
+     "status": 200,
+     "bytes": 73310,
+     "last_modified": "Sun, 29 Nov 2026 07:07:43 GMT"
+    },
+    {
+     "file": "all_sewer_overflow_and_collection_systems_tables.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/all_sewer_overflow_and_collection_systems_tables.zip",
+     "status": 200,
+     "bytes": 1607788,
+     "last_modified": "Wed, 02 Dec 2026 12:20:13 GMT"
+    },
+    {
+     "file": "biosolids_annual_report.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/biosolids_annual_report.zip",
+     "status": 200,
+     "bytes": 11687546,
+     "last_modified": "Sun, 29 Nov 2026 11:29:14 GMT"
+    },
+    {
+     "file": "case_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/case_downloads.zip",
+     "status": 200,
+     "bytes": 81325112,
+     "last_modified": "Sat, 28 Nov 2026 17:44:10 GMT"
+    },
+    {
+     "file": "current_sewer_overflow_and_collection_systems_tables.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip",
+     "status": 200,
+     "bytes": 1177480,
+     "last_modified": "Wed, 02 Dec 2026 12:17:28 GMT"
+    },
+    {
+     "file": "echo_demographics.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/echo_demographics.zip",
+     "status": 200,
+     "bytes": 594309065,
+     "last_modified": "Mon, 12 May 2025 19:57:22 GMT"
+    },
+    {
+     "file": "echo_exporter.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/echo_exporter.zip",
+     "status": 200,
+     "bytes": 448423429,
+     "last_modified": "Sun, 29 Nov 2026 05:54:48 GMT"
+    },
+    {
+     "file": "facility_tribal_spatial.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/facility_tribal_spatial.zip",
+     "status": 200,
+     "bytes": 115363331,
+     "last_modified": "Sun, 29 Nov 2026 05:59:22 GMT"
+    },
+    {
+     "file": "frs_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/frs_downloads.zip",
+     "status": 200,
+     "bytes": 375711220,
+     "last_modified": "Sat, 28 Nov 2026 21:56:30 GMT"
+    },
+    {
+     "file": "npdes_attains_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_attains_downloads.zip",
+     "status": 200,
+     "bytes": 109435603,
+     "last_modified": "Sun, 29 Nov 2026 00:44:26 GMT"
+    },
+    {
+     "file": "npdes_biosolids_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_biosolids_downloads.zip",
+     "status": 200,
+     "bytes": 811262,
+     "last_modified": "Sun, 29 Nov 2026 07:07:45 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2009.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2009.zip",
+     "status": 200,
+     "bytes": 251661328,
+     "last_modified": "Tue, 10 Nov 2026 15:43:53 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2010.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2010.zip",
+     "status": 200,
+     "bytes": 264299403,
+     "last_modified": "Wed, 18 Nov 2026 07:13:52 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2011.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2011.zip",
+     "status": 200,
+     "bytes": 281605242,
+     "last_modified": "Thu, 12 Nov 2026 07:10:20 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2012.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2012.zip",
+     "status": 200,
+     "bytes": 298467619,
+     "last_modified": "Thu, 12 Nov 2026 09:11:55 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2013.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2013.zip",
+     "status": 200,
+     "bytes": 322161532,
+     "last_modified": "Thu, 12 Nov 2026 12:11:22 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2014.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2014.zip",
+     "status": 200,
+     "bytes": 378975543,
+     "last_modified": "Tue, 17 Nov 2026 07:31:09 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2015.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2015.zip",
+     "status": 200,
+     "bytes": 401739263,
+     "last_modified": "Thu, 19 Nov 2026 11:23:20 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2016.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2016.zip",
+     "status": 200,
+     "bytes": 464544664,
+     "last_modified": "Thu, 12 Nov 2026 14:34:43 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2017.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2017.zip",
+     "status": 200,
+     "bytes": 520492339,
+     "last_modified": "Wed, 11 Nov 2026 07:51:53 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2018.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2018.zip",
+     "status": 200,
+     "bytes": 538333828,
+     "last_modified": "Thu, 05 Nov 2026 11:41:01 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2019.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2019.zip",
+     "status": 200,
+     "bytes": 588758723,
+     "last_modified": "Thu, 26 Nov 2026 11:55:16 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2020.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2020.zip",
+     "status": 200,
+     "bytes": 600432457,
+     "last_modified": "Fri, 27 Nov 2026 07:59:30 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2021.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2021.zip",
+     "status": 200,
+     "bytes": 603831619,
+     "last_modified": "Fri, 27 Nov 2026 11:01:25 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2022.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2022.zip",
+     "status": 200,
+     "bytes": 608602362,
+     "last_modified": "Thu, 26 Nov 2026 08:04:12 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2023.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2023.zip",
+     "status": 200,
+     "bytes": 628176726,
+     "last_modified": "Sun, 29 Nov 2026 10:06:35 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2024.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2024.zip",
+     "status": 200,
+     "bytes": 645311748,
+     "last_modified": "Sun, 29 Nov 2026 07:46:59 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2025.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2025.zip",
+     "status": 200,
+     "bytes": 644805542,
+     "last_modified": "Sun, 29 Nov 2026 05:17:17 GMT"
+    },
+    {
+     "file": "npdes_dmrs_fy2026.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2026.zip",
+     "status": 200,
+     "bytes": 631734308,
+     "last_modified": "Sun, 29 Nov 2026 03:02:31 GMT"
+    },
+    {
+     "file": "npdes_dmrs_prefy2009.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_prefy2009.zip",
+     "status": 200,
+     "bytes": 1382610922,
+     "last_modified": "Wed, 11 Nov 2026 08:33:58 GMT"
+    },
+    {
+     "file": "npdes_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip",
+     "status": 200,
+     "bytes": 360517695,
+     "last_modified": "Sun, 29 Nov 2026 09:42:14 GMT"
+    },
+    {
+     "file": "npdes_eff_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_eff_downloads.zip",
+     "status": 200,
+     "bytes": 3017922274,
+     "last_modified": "Sun, 29 Nov 2026 11:58:24 GMT"
+    },
+    {
+     "file": "npdes_limits.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_limits.zip",
+     "status": 200,
+     "bytes": 539565700,
+     "last_modified": "Sun, 29 Nov 2026 06:04:27 GMT"
+    },
+    {
+     "file": "npdes_master_general_permits.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_master_general_permits.zip",
+     "status": 200,
+     "bytes": 106946,
+     "last_modified": "Sat, 28 Nov 2026 15:46:39 GMT"
+    },
+    {
+     "file": "npdes_outfalls_layer.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/npdes_outfalls_layer.zip",
+     "status": 200,
+     "bytes": 53048786,
+     "last_modified": "Sun, 29 Nov 2026 09:56:12 GMT"
+    },
+    {
+     "file": "pipeline_caa_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/pipeline_caa_downloads.zip",
+     "status": 200,
+     "bytes": 5362503,
+     "last_modified": "Sun, 29 Nov 2026 11:40:40 GMT"
+    },
+    {
+     "file": "pipeline_rcra_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/pipeline_rcra_downloads.zip",
+     "status": 200,
+     "bytes": 53749475,
+     "last_modified": "Sun, 29 Nov 2026 11:41:58 GMT"
+    },
+    {
+     "file": "rcra_downloads.zip",
+     "url": "https://echo.epa.gov/files/echodownloads/rcra_downloads.zip",
+     "status": 200,
+     "bytes": 118914107,
+     "last_modified": "Sun, 29 Nov 2026 06:05:02 GMT"
+    }
+   ],
+   "estimated_bytes": 16930207537,
+   "size_basis": "Content-Length of the 44 ZIPs linked from the page (one snapshot; most are rewritten weekly)",
+   "claims": [
+    {
+     "text": "All 44 linked ZIPs download; together 16.93 GB.",
+     "label": "verified",
+     "basis": "HEAD requests 2026-12-02"
+    },
+    {
+     "text": "Most files were rewritten within the last week; the demographics file dates from 2025-05-12 and AFS from 2019-05-22.",
+     "label": "verified",
+     "basis": "Last-Modified headers"
+    },
+    {
+     "text": "EPA publishes no dated past snapshots on this page.",
+     "label": "verified",
+     "basis": "link list 2026-12-02"
+    },
+    {
+     "text": "Older snapshots exist in independent archives.",
+     "label": "unconfirmed",
+     "basis": "not searched exhaustively"
+    }
+   ]
+  },
+  {
+   "id": "svi",
+   "title": "CDC/ATSDR Social Vulnerability Index",
+   "publisher": "CDC/ATSDR",
+   "state": "available",
+   "site": "healthdata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html",
+     "role": "official page",
+     "status": 200
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2000/csv/states/SVI_2000_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 30553685
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2010/csv/states/SVI_2010_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 57646441
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2014/csv/states/SVI_2014_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 60633540
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2016/csv/states/SVI_2016_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 43642535
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2018/csv/states/SVI_2018_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 44704458
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2020/csv/states/SVI_2020_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 60622841
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2022/csv/states/SVI_2022_US.csv",
+     "role": "official tract CSV",
+     "status": 200,
+     "bytes": 61102059
+    },
+    {
+     "url": "https://svi.cdc.gov/Documents/Data/2022/csv/zcta/SVI_2022_US_ZCTA.csv",
+     "role": "official ZCTA CSV",
+     "status": 200,
+     "bytes": 25067006
+    },
+    {
+     "url": "https://zenodo.org/api/records/14848086",
+     "role": "archive of the 2024-10-28 copy",
+     "status": 200
+    }
+   ],
+   "estimated_bytes": 797435842,
+   "size_basis": "seven tract CSVs, seven county CSVs, one ZCTA CSV and seven tract geodatabase ZIPs",
+   "claims": [
+    {
+     "text": "Editions 2000, 2010, 2014, 2016, 2018, 2020 and 2022 download, tract and county; the guessed 2024 URL answers 404.",
+     "label": "verified",
+     "basis": "HEAD requests 2026-12-02"
+    },
+    {
+     "text": "The official SVI_2022_US.csv (61,102,059 bytes, modified 2024-11-25) differs in size from Zenodo's 2024-10-28 copy (76,542,263 bytes); the geodatabases differ too.",
+     "label": "verified",
+     "basis": "byte sizes; cause unknown"
+    },
+    {
+     "text": "The 2000 files were modified 2025-12-10, after publication.",
+     "label": "verified",
+     "basis": "Last-Modified headers"
+    },
+    {
+     "text": "No 2024 edition has been published.",
+     "label": "unconfirmed",
+     "basis": "a 404 at a guessed URL"
+    }
+   ]
+  },
+  {
+   "id": "billion-dollar-disasters",
+   "title": "NOAA Billion-Dollar Weather and Climate Disasters",
+   "publisher": "NOAA NCEI",
+   "state": "frozen at 2024",
+   "site": "climatedata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.ncei.noaa.gov/access/billions/",
+     "role": "official page",
+     "status": 200
+    },
+    {
+     "url": "https://www.ncei.noaa.gov/access/billions/events-US-1980-2024.csv",
+     "role": "official events CSV",
+     "status": 200
+    },
+    {
+     "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0153/0209268/",
+     "role": "official archive, 21 releases",
+     "status": 200
+    },
+    {
+     "url": "https://www.climatecentral.org/what-we-do/legal",
+     "role": "successor's terms",
+     "status": 200
+    }
+   ],
+   "estimated_bytes": 10000000,
+   "size_basis": "21 releases of one ~35 KB CSV and one ~200 KB chart, rounded up; not listed file by file",
+   "claims": [
+    {
+     "text": "events-US-1980-2024.csv has 403 events; SHA-256 fbe9bbcba93bd90e8e49aed9ca6f93869c5d136b1903ea00c50f8bc9ef36b976.",
+     "label": "verified",
+     "basis": "downloaded 2026-12-02; 406 lines less 3 header lines"
+    },
+    {
+     "text": "Yearly CSVs for 1980-2017 to 1980-2024 download.",
+     "label": "verified",
+     "basis": "GET requests"
+    },
+    {
+     "text": "NCEI accession 0209268 serves 21 releases, 2020-03-17 to 2025-01-21.",
+     "label": "verified",
+     "basis": "directory listing and lineage"
+    },
+    {
+     "text": "NCEI ceased support in May 2025.",
+     "label": "verified",
+     "basis": "accession landing page"
+    },
+    {
+     "text": "Climate Central continues the series, but its terms prohibit bulk downloading and automated use and limit commercial use.",
+     "label": "verified",
+     "basis": "its legal page"
+    },
+    {
+     "text": "Whether the Climate Central permission contact would license the series.",
+     "label": "unconfirmed",
+     "basis": "not asked"
+    }
+   ]
+  },
+  {
+   "id": "food-security",
+   "title": "USDA Household Food Security (CPS Food Security Supplement)",
+   "publisher": "USDA ERS; US Census Bureau",
+   "state": "discontinued after 2024",
+   "site": "healthdata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.ers.usda.gov/data-products/food-security-in-the-united-states",
+     "role": "official page",
+     "status": 200
+    },
+    {
+     "url": "https://www.ers.usda.gov/media/6990/trends.xlsx",
+     "role": "official national trend",
+     "status": 200,
+     "bytes": 12147
+    },
+    {
+     "url": "https://www2.census.gov/programs-surveys/cps/datasets/2024/supp/dec24pub.zip",
+     "role": "official microdata 2024",
+     "status": 200
+    },
+    {
+     "url": "https://www2.census.gov/programs-surveys/cps/datasets/2010/supp/dec10pub.zip",
+     "role": "official microdata 2010",
+     "status": 200
+    }
+   ],
+   "estimated_bytes": 600000000,
+   "size_basis": "2010-2024 public-use ZIPs (12-15 MB) and replicate weights (22-30 MB) from directory listings, rounded up; excludes 1995-2009",
+   "claims": [
+    {
+     "text": "December supplement ZIPs for 2010-2024 are listed at www2.census.gov; the 2025 folder has none.",
+     "label": "verified",
+     "basis": "directory listings 2026-12-02"
+    },
+    {
+     "text": "ERS chart files were last modified 2026-01-28.",
+     "label": "verified",
+     "basis": "Last-Modified headers"
+    },
+    {
+     "text": "USDA ended the report and the supplement; December 2025 was not fielded.",
+     "label": "unconfirmed",
+     "basis": "search excerpts of USDA, Urban Institute and NBER; usda.gov answered 403"
+    },
+    {
+     "text": "1995-2009 microdata at Census.",
+     "label": "unconfirmed",
+     "basis": "the year pages answer 200 but list only newer files; two guessed URLs answer 404"
+    },
+    {
+     "text": "Other archives (NBER, ICPSR, IPUMS) hold 1995-2009.",
+     "label": "unconfirmed",
+     "basis": "not checked; IPUMS terms restrict redistribution"
+    }
+   ]
+  },
+  {
+   "id": "embassy-air",
+   "title": "US embassy and consulate air quality (State Department, via AirNow)",
+   "publisher": "US Department of State; US EPA AirNow",
+   "state": "reduced feed; history available",
+   "site": "airdata (proposed)",
+   "sources": [
+    {
+     "url": "https://gispub.epa.gov/airnowembassy/",
+     "role": "official map",
+     "status": 200
+    },
+    {
+     "url": "https://s3-us-west-1.amazonaws.com/files.airnowtech.org?list-type=2&prefix=airnow/EmbassyHistorical/&max-keys=1",
+     "role": "official archive listing",
+     "status": 200
+    },
+    {
+     "url": "https://files.airnowtech.org/airnow/EmbassyHistorical/Baku/2024/Baku_PM2.5_2024_YTD.csv",
+     "role": "official file",
+     "status": 200,
+     "bytes": 808091
+    }
+   ],
+   "estimated_bytes": 896034466,
+   "size_basis": "sum of the bucket listing",
+   "claims": [
+    {
+     "text": "The EmbassyHistorical folder lists 6,842 non-empty files in 89 folders, 896 MB, with year-to-date files from 2008 (Beijing) to 2026.",
+     "label": "verified",
+     "basis": "S3 listing"
+    },
+    {
+     "text": "38 files were modified on 1-2 December 2026 and 19 posts have 2026 files, so some posts still report.",
+     "label": "verified",
+     "basis": "S3 listing"
+    },
+    {
+     "text": "Rows sourced to the State Department in one AirNow hourly file (12:00 UTC) fell from 70 (2025-02-01) to 19 (2025-04-01) and 7 (2026-12-01).",
+     "label": "verified",
+     "basis": "AirNow HourlyData files"
+    },
+    {
+     "text": "486 files sit in a folder for a different year than their name, mostly December files: duplicates to reconcile.",
+     "label": "verified",
+     "basis": "S3 listing; content not compared"
+    },
+    {
+     "text": "Missing values are -999 and rows carry QC flags Valid, Invalid, Missing and Suspect.",
+     "label": "verified",
+     "basis": "Baku 2024 file"
+    },
+    {
+     "text": "Some 2026 data come from monitors now run by host governments.",
+     "label": "unconfirmed",
+     "basis": "not investigated"
+    },
+    {
+     "text": "Data published before 2015 outside this folder (stateair.net) match it.",
+     "label": "unconfirmed",
+     "basis": "not checked"
+    }
+   ]
+  },
+  {
+   "id": "wqp",
+   "title": "EPA/USGS Water Quality Portal",
+   "publisher": "EPA, USGS, National Water Quality Monitoring Council",
+   "state": "available; legacy profile frozen for USGS",
+   "site": "waterdata (proposed)",
+   "sources": [
+    {
+     "url": "https://www.waterqualitydata.us/",
+     "role": "official portal",
+     "status": 200
+    },
+    {
+     "url": "https://www.epa.gov/waterdata/water-quality-portal-modernization-quick-reference-guide",
+     "role": "modernization guide",
+     "status": 200
+    }
+   ],
+   "estimated_bytes": 37000000000,
+   "size_basis": "451,058,260 results times 83 zipped bytes a row, from one county-year (13,751 rows, 1.11 MB zipped, 12.6 MB CSV); extrapolation, about 410 GB uncompressed",
+   "claims": [
+    {
+     "text": "The US has 451,058,260 results from 1,159,221 sites: 335,997,626 from WQX and 115,060,634 from USGS.",
+     "label": "verified",
+     "basis": "result-count headers 2026-12-02"
+    },
+    {
+     "text": "The WQX 2.2 profiles hold no USGS results after 2024-03-11.",
+     "label": "verified",
+     "basis": "zero total for NWIS from 2024-03-12, and the portal's own notice"
+    },
+    {
+     "text": "The beta WQX 3.0 profile has the newer USGS data.",
+     "label": "verified",
+     "basis": "portal notice; not sampled (a national count request answered 400)"
+    },
+    {
+     "text": "A complete national snapshot exists in an independent archive.",
+     "label": "unconfirmed",
+     "basis": "none found in one search"
+    }
+   ]
+  },
+  {
+   "id": "future-risk-index",
+   "title": "FEMA Future Risk Index",
+   "publisher": "FEMA",
+   "state": "removed by publisher; archived",
+   "site": "climatedata (proposed)",
+   "sources": [
+    {
+     "url": "https://github.com/fulton-ring/nri-future-risk",
+     "role": "archive: original workbook and dictionary",
+     "status": 200
+    },
+    {
+     "url": "https://raw.githubusercontent.com/fulton-ring/nri-future-risk/main/public/NRI_Future_Risk_Master_Datasheet_12052024.xlsx",
+     "role": "archived original",
+     "status": 200,
+     "bytes": 3996952
+    },
+    {
+     "url": "https://raw.githubusercontent.com/fulton-ring/nri-future-risk/main/public/NRI_Data_Dictionary.xlsx",
+     "role": "archived dictionary",
+     "status": 200,
+     "bytes": 26191
+    },
+    {
+     "url": "https://eelp.law.harvard.edu/wp-content/uploads/2025/03/NRI_Future_Risk_Technical_Document.pdf",
+     "role": "archived technical document",
+     "status": 200
+    },
+    {
+     "url": "https://www.fema.gov/emergency-managers/risk-management/future-risk",
+     "role": "guessed official page: refused",
+     "status": 403
+    }
+   ],
+   "estimated_bytes": 4023143,
+   "size_basis": "the two archived workbooks; the Wayback copies of the parent National Risk Index add 6.35 GB",
+   "claims": [
+    {
+     "text": "The archived workbook has 3,231 counties and 191 columns, and the dictionary describes 191 fields; SHA-256 9f5666c14a189954d9ea2b6b03129dd94a8822fce3b5563e1e08e61824a50f75 and 00e7bf9e7d3c01d54bd4b54eb6eecacf9d350b037b4478ffbbd493cf8534222c.",
+     "label": "verified",
+     "basis": "downloaded 2026-12-02; sheet dimensions"
+    },
+    {
+     "text": "The workbook entered the repository on 2025-02-22.",
+     "label": "verified",
+     "basis": "GitHub commit history"
+    },
+    {
+     "text": "FEMA's own pages answered 403 to this client, so their state is unknown.",
+     "label": "verified",
+     "basis": "HEAD requests 2026-12-02; not retried"
+    },
+    {
+     "text": "FEMA removed the index in February 2025.",
+     "label": "unconfirmed",
+     "basis": "Harvard tracker and the archive's README"
+    },
+    {
+     "text": "The workbook is unaltered from FEMA's.",
+     "label": "unconfirmed",
+     "basis": "single custodian; no second copy compared"
+    },
+    {
+     "text": "The parent National Risk Index v1.20 remains on RAPT and OpenFEMA, with no update plan.",
+     "label": "unconfirmed",
+     "basis": "search excerpts of FEMA and GAO; an OpenFEMA title query returned nothing"
+    }
+   ]
+  }
+ ]
+}

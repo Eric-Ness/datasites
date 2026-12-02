@@ -7,6 +7,8 @@ The full research is in three files:
 - [research/02-economic-election-satellite-visualize.md](research/02-economic-election-satellite-visualize.md): economic, election, roll-call votes, satellite, visualization
 - [research/03-deployment-and-pipeline.md](research/03-deployment-and-pipeline.md): hosting, API design, update pipeline, limits and costs
 
+At-risk federal datasets (2026-12-02): [research/05-at-risk-datasets.md](research/05-at-risk-datasets.md).
+
 ---
 
 ## 1. The plan in brief
