@@ -20,7 +20,8 @@ NAMES = [
     "1. FORM TYPE", "2. REPORTING YEAR", "9. TRIFD", "13. FACILITY COUNTY", "14. FACILITY STATE",
     "30. PUBLIC CONTACT NAME", "84. CLASSIFICATION", "85. UNIT OF MEASURE", "86. HAZARDOUS AIR POLLUTANT - HAPS",
     "87. CARCINOGEN", "88. PFAS_IND", "118. TOTAL AIR EMISSIONS", "174. TOTAL SURFACE WATER DISCHARGE",
-    "187. TOTAL ON-SITE UNDERGROUND INJECTION", "220. TOTAL ON-SITE LAND RELEASES", "221. TOTAL ON-SITE RELEASES",
+    "158. TOTAL DISCHARGES TO STREAM G",
+    "164. TOTAL DISCHARGES TO STREAM H", "170. TOTAL DISCHARGES TO STREAM I", "187. TOTAL ON-SITE UNDERGROUND INJECTION", "220. TOTAL ON-SITE LAND RELEASES", "221. TOTAL ON-SITE RELEASES",
     "246. TOTAL TRANSFERRED OFF SITE FOR DISPOSAL", "20251105",
 ]  # fmt: skip
 # form, facility, county, state, classification, unit, hap, carcinogen, pfas, air, water, underground, land (incl. underground), off-site
@@ -49,7 +50,7 @@ REPORTS = [
 ]
 
 
-def tri_zip(path, reports=REPORTS, year="2024", names=NAMES):
+def tri_zip(path, reports=REPORTS, year="2024", names=NAMES, streams=("", "", "")):
     lines = ["\t".join(names)]
     for (
         form,
@@ -82,6 +83,7 @@ def tri_zip(path, reports=REPORTS, year="2024", names=NAMES):
             pfas,
             air,
             water,
+            *streams,
             inj,
             land,
             total,
@@ -125,6 +127,34 @@ def test_land_leaves_out_underground_injection(tmp_path):
         kane["air"] + kane["water"] + kane["underground"] + kane["land"]
         == kane["on_site"]
     )
+
+
+def test_receiving_streams_past_the_sixth_are_added(tmp_path):
+    """EPA's totals stop at stream F (docs in tri.py); a 2020 report had 311 pounds in the total and 661 in all."""
+    table = read(
+        tmp_path,
+        [
+            (
+                "R",
+                "F1",
+                "KANE",
+                "IL",
+                "TRI",
+                "Pounds",
+                "NO",
+                "NO",
+                "NO",
+                10,
+                311,
+                0,
+                0,
+                0,
+            )
+        ],
+        streams=(300, 50, 0),
+    )
+    kane = row(table, "us-county-17089")
+    assert (kane["water"], kane["on_site"], kane["total"]) == (661, 671, 671)
 
 
 def test_dioxins_are_converted_from_grams_and_count_as_pbt(tmp_path):
@@ -221,6 +251,25 @@ def _text(tmp_path, year):
     with zipfile.ZipFile(tri_zip(tmp_path / "y.zip", year=year)) as zf:
         zf.extract(f"US_1a_{year}.txt", tmp_path)
     return tmp_path / f"US_1a_{year}.txt"
+
+
+def test_a_stray_tab_in_a_text_field_is_realigned_and_a_short_row_rejected(tmp_path):
+    good = tri_zip(tmp_path / "g.zip")
+    with zipfile.ZipFile(good) as zf:
+        text = zf.read("US_1a_2024.txt").decode()
+    want = tri.read_zip(good, "2024", "u", "m", tmp_path)
+
+    def again(changed):
+        path = tmp_path / "c.zip"
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("US_1a_2024.txt", changed)
+        return tri.read_zip(path, "2024", "u", "m", tmp_path)
+
+    assert again(text.replace('JO "X" DOE', 'JO "X"\tDOE', 1)).equals(want)
+    with pytest.raises(ValueError, match="cells, expected"):
+        again(text.replace('JO "X" DOE', 'JO "X"\nDOE', 1))
+    with pytest.raises(ValueError, match="stray tabs"):
+        again(text + (text.splitlines()[1].replace('JO "X"', 'JO\t"X"') + "\r\n") * 11)
 
 
 def test_contact_names_are_never_kept(tmp_path):

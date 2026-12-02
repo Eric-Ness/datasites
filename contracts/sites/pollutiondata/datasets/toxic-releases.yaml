@@ -30,6 +30,8 @@ partition: year
 # - The chemical groups are EPA's current lists applied to every year, and they overlap: don't add them up.
 # - Off-site disposal can be counted again by the receiving facility if it reports to TRI too, so national totals
 #   differ slightly from EPA's, which take that out.
+# - Water includes a report's first nine receiving streams; EPA's own file totals stop at six. A few reports with more
+#   streams, and 36 reports of 1987-1995, are short of EPA's Basic Data Files (at most 0.06% of a national total).
 # - EPA revises past years; each refresh of a year replaces its rows, and source_modified says which refresh.
 # - A release is an amount of a chemical, not a measure of exposure or risk.
 schema:
@@ -43,7 +45,7 @@ schema:
   - { name: water, type: float, unit: pounds, description: Discharged to streams and other surface water }
   - { name: underground, type: float, unit: pounds, description: Injected underground on site }
   - { name: land, type: float, unit: pounds, description: "Put on land on site (landfills, impoundments, land treatment, other disposal)" }
-  - { name: on_site, type: float, unit: pounds, description: "All on-site releases, as EPA totals them" }
+  - { name: on_site, type: float, unit: pounds, description: "Air, water, underground and land together" }
   - { name: off_site, type: float, unit: pounds, description: Sent off site for disposal or other release }
   - { name: total, type: float, unit: pounds, description: On-site releases plus off-site disposal }
   - { name: source_url, type: str, description: The EPA file the row was counted from }

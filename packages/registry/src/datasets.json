@@ -2997,7 +2997,7 @@
         "type": "float",
         "unit": "pounds",
         "nullable": false,
-        "description": "All on-site releases, as EPA totals them"
+        "description": "Air, water, underground and land together"
       },
       {
         "name": "off_site",

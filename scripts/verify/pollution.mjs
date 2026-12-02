@@ -66,7 +66,15 @@ async function* records(stream) {
 }
 
 const years = (opt("--years") ?? `1987,2000,2011,${ds ? Math.max(...ds.paths().map((p) => Number(/^table\/(\d{4})\.csv$/.exec(p)?.[1] ?? 0))) : 2024}`).split(",");
-const near = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 1e-6);
+// Known differences between EPA's two products, in pounds nationally, measured over all reports on 2026-12-02: the
+// Basic Plus file has fewer pounds in reports with ten or more receiving streams and in 36 reports of 1987-1995. A
+// published amount may be this much below the Basic file's, never above it. Other years must match.
+const SHORT = {
+  1987: 1700, 1988: 2698, 1989: 360, 1990: 360, 1991: 360, 1992: 38056, 1993: 38056, 1994: 99121, 1995: 1427840,
+  1998: 43, 1999: 64, 2000: 2, 2001: 86, 2002: 95, 2003: 10, 2004: 5, 2005: 4, 2006: 88, 2007: 337, 2008: 3, 2011: 5, 2012: 10,
+};
+const MAY_BE_SHORT = new Set(["water", "underground", "on_site", "total"]);
+const near = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 1e-9);
 let compared = 0;
 for (const year of years) {
   const rows = await publishedYear(year);
@@ -113,7 +121,9 @@ for (const year of years) {
     const g = got.get(key);
     const expected = { ...t, facilities: t.facilities.size, total: t.on_site + t.off_site };
     for (const [k, v] of Object.entries(expected)) {
-      check(near(Number(g[k]), v), `${year} ${key} ${k}: published ${g[k]}, EPA's Basic file gives ${v}`);
+      const short = MAY_BE_SHORT.has(k) ? (SHORT[year] ?? 0) : 0;
+      const diff = v - Number(g[k]);
+      check(near(Number(g[k]), v) || (diff > 0 && diff <= short + 1), `${year} ${key} ${k}: published ${g[k]}, EPA's Basic file gives ${v}`);
       compared += 1;
     }
     check(near(Number(g.air) + Number(g.water) + Number(g.underground) + Number(g.land), Number(g.on_site)), `${year} ${key}: the media don't add up to on_site`);

@@ -7,6 +7,10 @@ off-site transfer totals). The other columns, which include people's names and p
 - Pounds are EPA's "TOTAL" columns, which turn range codes into their midpoints. Dioxins are reported in grams and are
   converted. Form A reports carry no amounts and count as reports only.
 - EPA's "TOTAL ON-SITE LAND RELEASES" includes underground injection, so land is that total less injection.
+- EPA's water and on-site totals here add up only the first six receiving streams (A to F) of a report. Streams G to I
+  are in the file too and are added. Reports with ten or more streams stay short by a few pounds (339 pounds a year
+  nationally at most), and 36 reports of 1987-1995 lack pounds that EPA's Basic Data Files have (1.43 million pounds
+  in 1995, 0.1 million or less in other years). scripts/verify/pollution.mjs holds both to those amounts.
 - Counties are named in text without FIPS codes, so names are matched to the location registry. A name that matches
   nothing counts toward its state and the nation only; the run fails if those exceed MAX_UNMATCHED of a year's rows.
 - EPA serves Last-Modified but no ETag. A year whose Last-Modified hasn't changed since the published version reuses
@@ -18,7 +22,6 @@ from __future__ import annotations
 
 import io
 import re
-import shutil
 import sys
 import tempfile
 import time
@@ -26,7 +29,7 @@ import unicodedata
 import zipfile
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from urllib.parse import urljoin
 
 import httpx
@@ -38,6 +41,7 @@ PAGE = "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-
 FIRST_YEAR = 1987
 GRAMS_PER_POUND = 453.59237
 MAX_UNMATCHED = 0.002
+MAX_REALIGNED = 10
 AMOUNTS = {
     "air": "TOTAL AIR EMISSIONS",
     "water": "TOTAL SURFACE WATER DISCHARGE",
@@ -46,6 +50,7 @@ AMOUNTS = {
     "on_site": "TOTAL ON-SITE RELEASES",
     "off_site": "TOTAL TRANSFERRED OFF SITE FOR DISPOSAL",
 }
+MORE_STREAMS = [f"TOTAL DISCHARGES TO STREAM {x}" for x in "GHI"]
 TEXT = {
     "form": "FORM TYPE",
     "year": "REPORTING YEAR",
@@ -194,6 +199,46 @@ def county_id(state: str, county: str) -> str | None:
 # --- aggregating one year -------------------------------------------------------------------------------------
 
 
+def realign(src: BinaryIO, dst: BinaryIO, year: str) -> int:
+    """Copies file 1a, removing stray tabs inside a text field (one row each in 2016, 2020 and 2022). The stray tab
+    sits after the facility's state and before the amounts, so cells are counted from both ends; read_1a's checks
+    then confirm the row. A row with too few cells stops the run."""
+    header = src.readline()
+    dst.write(header)
+    names = header.rstrip(b"\r\n").split(b"\t")
+    left = (
+        next(
+            (
+                i
+                for i, n in enumerate(names)
+                if n.endswith(b" " + TEXT["state"].encode())
+            ),
+            -1,
+        )
+        + 1
+    )
+    tabs = len(
+        names
+    )  # each row ends in one spare cell, so it has as many tabs as the header has names
+    fixed = 0
+    for line in src:
+        extra = line.count(b"\t") - tabs
+        if extra:
+            if extra < 0 or extra > 3:
+                raise ValueError(
+                    f"TRI {year}: a row has {line.count(b'\t') + 1} cells, expected {tabs + 1}"
+                )
+            cells = line.split(b"\t")
+            line = b"\t".join([*cells[:left], *cells[left + extra :]])
+            fixed += 1
+        dst.write(line)
+    if fixed > MAX_REALIGNED:
+        raise ValueError(
+            f"TRI {year}: {fixed} rows have stray tabs (the file's layout may have changed)"
+        )
+    return fixed
+
+
 def read_1a(path: Path, year: str) -> pl.DataFrame:
     frame = pl.scan_csv(
         path,
@@ -206,7 +251,11 @@ def read_1a(path: Path, year: str) -> pl.DataFrame:
     by_name: dict[str, str] = {}
     for col in frame.collect_schema().names():
         by_name.setdefault(re.sub(r"^\d+\.?\s+", "", col).strip(), col)
-    missing = [n for n in (*TEXT.values(), *AMOUNTS.values()) if n not in by_name]
+    missing = [
+        n
+        for n in (*TEXT.values(), *AMOUNTS.values(), *MORE_STREAMS)
+        if n not in by_name
+    ]
     if missing:
         raise ValueError(f"TRI {year}: file 1a has no column {missing}")
     df = frame.select(
@@ -215,6 +264,7 @@ def read_1a(path: Path, year: str) -> pl.DataFrame:
             for a, n in TEXT.items()
         ),
         *(pl.col(by_name[n]).str.strip_chars().alias(a) for a, n in AMOUNTS.items()),
+        *(pl.col(by_name[n]).str.strip_chars().alias(n) for n in MORE_STREAMS),
     ).collect()
     df = df.with_columns(
         pl.col("classification", "unit", "hap", "carcinogen", "pfas").str.to_uppercase()
@@ -245,8 +295,12 @@ def read_1a(path: Path, year: str) -> pl.DataFrame:
             .fill_null(0.0)
             .mul(factor)
             .alias(a)
-            for a in AMOUNTS
+            for a in (*AMOUNTS, *MORE_STREAMS)
         )
+    )
+    more = pl.sum_horizontal(MORE_STREAMS)
+    df = df.with_columns(pl.col("water") + more, pl.col("on_site") + more).drop(
+        MORE_STREAMS
     )
     # EPA's on-site land total includes underground injection; here the four media don't overlap.
     df = df.with_columns((pl.col("land") - pl.col("underground")).alias("land"))
@@ -352,7 +406,13 @@ def read_zip(
             raise ValueError(f"TRI {year}: expected one file 1a, found {zf.namelist()}")
         text = workdir / f"{year}.txt"
         with zf.open(members[0]) as src, text.open("wb") as dst:
-            shutil.copyfileobj(src, dst, 1 << 20)
+            fixed = realign(src, dst, year)
+    if fixed:
+        print(
+            f"TRI {year}: {fixed} rows with a stray tab realigned",
+            file=sys.stderr,
+            flush=True,
+        )
     try:
         return aggregate(text, year, url, modified)
     finally:
