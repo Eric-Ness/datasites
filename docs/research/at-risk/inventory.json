@@ -7,7 +7,7 @@
    "title": "EPA EJScreen",
    "publisher": "US EPA",
    "state": "removed by publisher; archived",
-   "site": "healthdata (proposed)",
+   "site": "pollutiondata (decided 2026-12-02)",
    "sources": [
     {
      "url": "https://www.epa.gov/ejscreen",
@@ -70,7 +70,7 @@
    "title": "CDC/ATSDR Environmental Justice Index",
    "publisher": "CDC/ATSDR",
    "state": "available",
-   "site": "healthdata (proposed)",
+   "site": "pollutiondata (decided 2026-12-02)",
    "sources": [
     {
      "url": "https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html",
@@ -132,7 +132,7 @@
    "title": "EPA Toxics Release Inventory",
    "publisher": "US EPA",
    "state": "available; tools degraded",
-   "site": "airdata (proposed)",
+   "site": "pollutiondata (decided 2026-12-02)",
    "sources": [
     {
      "url": "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-data-files-calendar-years-1987-present",
@@ -455,7 +455,7 @@
    "title": "EPA ECHO",
    "publisher": "US EPA",
    "state": "available",
-   "site": "waterdata and airdata (proposed)",
+   "site": "pollutiondata (decided 2026-12-02)",
    "sources": [
     {
      "url": "https://echo.epa.gov/tools/data-downloads",

@@ -14,10 +14,10 @@ acquired. Licence statements marked [U] still need the publisher's terms read be
 
 | Dataset | State | Proposed site | Size | Main risk |
 |---|---|---|---|---|
-| EPA EJScreen | Removed; full copies in archives [V] | healthdata | 24.8 GB | Archive is the only source |
-| CDC EJI | Available, both editions [V] | healthdata | 0.3 GB | Removed and restored once [U] |
-| EPA TRI | Available, 1987-2024 [V]; TRI Explorer offline [V] | airdata | 2.3 GB | Past years are revised in place |
-| EPA ECHO | Available, 44 files [V] | waterdata, airdata | 16.9 GB a snapshot | Files overwritten weekly; no dated history |
+| EPA EJScreen | Removed; full copies in archives [V] | pollutiondata | 24.8 GB | Archive is the only source |
+| CDC EJI | Available, both editions [V] | pollutiondata | 0.3 GB | Removed and restored once [U] |
+| EPA TRI | Available, 1987-2024 [V]; TRI Explorer offline [V] | pollutiondata | 2.3 GB | Past years are revised in place |
+| EPA ECHO | Available, 44 files [V] | pollutiondata | 16.9 GB a snapshot | Files overwritten weekly; no dated history |
 | CDC SVI | Available, 7 editions [V] | healthdata | 0.8 GB | Files changed after publication |
 | NOAA Billion-Dollar Disasters | Frozen at 2024; 21 releases archived [V] | climatedata | about 10 MB | No successor we may copy |
 | USDA food security | Ended after 2024 [U]; files still up [V] | healthdata | about 0.6 GB | 1995-2009 not located |
@@ -64,7 +64,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** stream the ten ZIPs from Zenodo and check MD5, then compare members with Wayback captures. 24.8 GB; the CSVs alone would be a small fraction of it, since the geodatabases dominate [U].
 - **Quality and verification:** Zenodo and Internet Archive sizes match for the nine years both have [V]; contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
 - **License:** EPA work, public domain in origin [U]; Zenodo labels its deposit CC BY 4.0 and Dataverse CC0 [V]. Credit the depositor either way.
-- **Integration and open issues:** `table` per year at tract level, plus original files. Block-group CSVs exceed what the table API serves, so publish them as downloads. Waits on the preservation store and a decision on geodatabases.
+- **Integration and open issues:** `table` per year at tract level, plus original files. Block-group CSVs exceed what the table API serves, so publish them as downloads. Waits on the preservation store.
 
 <a id="eji"></a>
 ### 2. CDC/ATSDR Environmental Justice Index
@@ -75,7 +75,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** plain GETs; 0.34 GB including the Zenodo copy. The county PDFs are left out.
 - **Quality and verification:** the official 2024 geodatabase and the Zenodo copy have the same byte size [V]; hashes not compared. The official 2024 CSV is a 24.9 MB ZIP and the Zenodo CSV is 79.4 MB unzipped [V], so compare contents, not sizes.
 - **License:** US federal work [U]; Zenodo copy CC0 [V].
-- **Integration and open issues:** one `table` per edition on healthdata; ranks are relative to the edition, so no cross-edition changes. Weekly conditional check.
+- **Integration and open issues:** one `table` per edition on pollutiondata; ranks are relative to the edition, so no cross-edition changes. Weekly conditional check.
 
 <a id="tri"></a>
 ### 3. EPA Toxics Release Inventory
@@ -86,7 +86,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** 38 conditional GETs, 2.27 GB [V]. Use GET, not HEAD, on efservice: HEAD answers 500 and GET 200 [V].
 - **Quality and verification:** EPA says past years are revised in place [V], so each refresh is kept as a new release. Dioxins are in grams, everything else in pounds [V].
 - **License:** US federal work [U].
-- **Integration and open issues:** facility and county-by-year release totals as tables, original ZIPs as files. It covers land and water as well as air, so airdata is an imperfect home.
+- **Integration and open issues:** facility and county-by-year release totals as tables, original ZIPs as files. On pollutiondata.
 
 <a id="echo"></a>
 ### 4. EPA Enforcement and Compliance History Online
@@ -165,14 +165,17 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **License:** FEMA work, public domain in origin [U].
 - **Integration and open issues:** `table` on climatedata. These are projections (`derived`), not observations. Label it as an archived copy of a withdrawn dataset.
 
-## Decisions for the owner
+## Decisions
 
-1. **Placement:** the proposed sites above, or a new site for environmental justice and pollution data (a domain to buy).
-2. **Storage:** approve about 84 GB, or a smaller first stage of under 5 GB (everything except EJScreen, ECHO and the Water Quality Portal).
-3. **ECHO:** one snapshot, quarterly snapshots, or a subset.
-4. **Water Quality Portal:** chosen characteristics, everything, or ask EPA/USGS for an export first.
-5. **EJScreen:** the whole archive including geodatabases, or CSVs only.
-6. **Climate Central:** whether to ask for permission to carry its post-2024 events.
+Made by the owner on 2 December 2026:
+
+1. **Placement:** EJScreen, EJI, TRI and ECHO go on a new site, `pollutiondata.dev`, which the owner is buying. The others go to the
+   sites proposed above.
+2. **Storage:** all ten datasets, staged at `D:\datasites-archive` on the owner's PC first.
+3. **Water Quality Portal:** everything.
+
+Still open: how often to keep ECHO (monthly adds about 203 GB a year), and whether to ask Climate Central for permission to carry its
+post-2024 events.
 
 ## Not acquired, and why
 
