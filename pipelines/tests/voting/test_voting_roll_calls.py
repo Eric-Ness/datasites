@@ -149,7 +149,7 @@ def test_first_run_takes_the_newest_votes_first_and_counts_the_rest(monkeypatch)
     fetched = sorted(k for k in raw if k.startswith("vote/"))
     # The chambers take turns, newest first: the three Senate votes aren't starved by the House's eight.
     assert len(fetched) == 6
-    assert json.loads(raw[rc.LISTING])["missing"] == (5 + 3 + 3) - 6
+    assert json.loads(raw[rc.LISTING])["missing"] == {"house": 8 - 3, "senate": 0}
     assert fetched == sorted(["vote/house/119/2/5", "vote/house/119/2/4", "vote/house/119/2/3", "vote/senate/119/2/3", "vote/senate/119/2/2", "vote/senate/119/2/1"])
 
 
@@ -266,7 +266,26 @@ def test_a_throttled_chamber_is_left_alone_and_the_rest_is_kept(monkeypatch):
     assert senate == ["vote/senate/119/2/3"]  # vote 3 fetched, then 403 on vote 2: vote 1 isn't even asked for
     assert not any("vote_119_2_00001" in u for u in ctx.urls)
     assert len([k for k in raw if k.startswith("vote/house/")]) == 8
-    assert json.loads(raw[rc.LISTING])["missing"] == 2
+    assert json.loads(raw[rc.LISTING])["missing"] == {"house": 0, "senate": 2}
+
+
+@pytest.mark.parametrize(("known", "left", "total"), [({"house": 9, "senate": 40}, 40, 40), (None, None, None), ({"house": 9, "senate": 0}, 0, 0)])
+def test_a_chamber_that_will_not_list_its_votes_is_not_counted_as_complete(day_one, known, left, total):
+    class Blocked(FakeChambers):
+        def get(self, url, timeout=120):
+            if "senate.gov" in url:
+                raise httpx.HTTPStatusError("403", request=httpx.Request("GET", url), response=httpx.Response(403))
+            return super().get(url, timeout)
+
+    previous = dict(day_one[0])
+    doc = json.loads(previous["index.json"])
+    doc.pop("votes_still_to_fetch_by_chamber")  # versions published before 2026-12-03 have none
+    previous["index.json"] = rc.dumps({**doc, **({"votes_still_to_fetch_by_chamber": known} if known else {})})
+    ctx = Blocked(previous=previous)
+    index = json.loads(rc.build(rc.collect(ctx), ctx)[0]["index.json"])
+    assert index["votes_still_to_fetch_by_chamber"] == {"house": 0, "senate": left}
+    assert index["votes_still_to_fetch"] == total and index["history_complete"] is (total == 0)
+    assert index["chambers"]["senate"]["119"]["votes"] == 3  # what was published stays
 
 
 def test_output_passes_the_contract(monkeypatch):
@@ -283,5 +302,5 @@ def test_fetching_stops_at_the_time_budget_and_keeps_what_it_has(monkeypatch):
     monkeypatch.setattr(rc, "FETCH_BUDGET_S", 0)  # the deadline has passed before the first vote
     raw = rc.collect(FakeChambers())
     assert not any(k.startswith("vote/") for k in raw)
-    assert json.loads(raw[rc.LISTING])["missing"] == 11  # counted, for the next run
+    assert json.loads(raw[rc.LISTING])["missing"] == {"house": 8, "senate": 3}  # counted, for the next run
     assert "legislators/current" in raw
