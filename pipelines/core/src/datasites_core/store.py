@@ -131,7 +131,8 @@ class R2Store:
             aws_secret_access_key=secret_access_key,
             region_name="auto",
             # Only send checksums when an operation requires them; R2 rejects some of boto3's defaults.
-            config=Config(request_checksum_calculation="when_required", response_checksum_validation="when_required"),
+            # The pool fits the engine's 16 upload workers; boto3's default of 10 drops and reopens connections.
+            config=Config(max_pool_connections=32, request_checksum_calculation="when_required", response_checksum_validation="when_required"),
         )
 
     def get(self, key: str) -> tuple[bytes, str] | None:

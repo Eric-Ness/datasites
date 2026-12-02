@@ -10,6 +10,7 @@ and, by contract kind:
     series  transform(raw) -> DataFrame  columns: series, location, <schema>; optional location_name
     table   transform(raw) -> DataFrame  columns: <schema>
     files   build(raw) -> (dict[path, bytes], stats)   stats["rows"] is checked against checks.min_rows
+            (a value may also be outputs.Kept(entry): a file of the published version, carried over unread)
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from . import __version__ as core_version
 from .contracts import Contract, site_contracts
 from .fetch import CollectContext, Fetcher, fetch, http_date_to_iso
 from .layout import blob_key, catalog_key, manifest_key, raw_key, state_key, version_key
-from .outputs import Output, build_table_outputs, content_type_for, coverage, iter_series_outputs
+from .outputs import Kept, Output, build_table_outputs, content_type_for, coverage, iter_series_outputs
 from .retention import load_candidates
 from .store import PreconditionFailed, Store, dumps, get_json, put_json
 from .validate import DataWarning, Report, validate_files, validate_series, validate_table
@@ -312,6 +313,16 @@ class _Uploader:
         with self.lock:
             self.written += 1
 
+    def keep(self, path: str, entry: dict[str, Any]) -> dict[str, Any]:
+        """A file of the published version, carried over: only a blob marked for garbage collection is rewritten."""
+        key = blob_key(entry["blob"])
+        if key in self.marked:
+            found = self.store.get(key)
+            if found is None:
+                raise RuntimeError(f"{path}: the published blob {entry['blob']} is missing")
+            self.store.put(key, found[0], entry["type"])
+        return entry
+
     def upload(self, outputs: Iterable[tuple[str, Output]]) -> dict[str, dict[str, Any]]:
         """Uploads a stream of files in bounded batches, keeping only their entries afterwards, so memory
         holds a few dozen files at a time rather than a whole county-scale version."""
@@ -406,10 +417,12 @@ def run_dataset(
         stats: dict[str, Any] = {}
         notes: list[str] = []  # DataWarnings a transform raised while repairing upstream slips
         outputs: Iterable[tuple[str, Output]]
+        kept: dict[str, dict[str, Any]] = {}  # files carried over from the published version
         if contract.kind == "files":
             takes_ctx = len(inspect.signature(module.build).parameters) >= 2
             built, stats = module.build(raw, CollectContext(contract, now, store)) if takes_ctx else module.build(raw)
-            outputs = [(path, Output(body, content_type_for(path), 0)) for path, body in built.items()]
+            kept = {path: body.entry for path, body in built.items() if isinstance(body, Kept)}
+            outputs = [(path, Output(body, content_type_for(path), 0)) for path, body in built.items() if path not in kept]
         else:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always", DataWarning)
@@ -432,7 +445,7 @@ def run_dataset(
                 outputs = build_table_outputs(contract, frame).items()
             table = frame
 
-        files = uploader.upload(outputs)
+        files = {**{path: uploader.keep(path, entry) for path, entry in kept.items()}, **uploader.upload(outputs)}
         tree = tree_hash({path: f["blob"] for path, f in files.items()})
         vid = f"{now.strftime('%Y-%m-%d')}.{tree[:10]}"
 

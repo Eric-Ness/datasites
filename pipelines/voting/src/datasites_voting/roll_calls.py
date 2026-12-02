@@ -41,6 +41,8 @@ from typing import Any
 
 import httpx
 
+from datasites_core.outputs import Kept
+
 HOUSE = "https://clerk.house.gov/evs/{year}/roll{roll:03d}.xml"
 SENATE = "https://www.senate.gov/legislative/LIS/roll_call_votes/vote{c}{s}/vote_{c}_{s}_{n:05d}.xml"
 SENATE_MENU = "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_{c}_{s}.xml"
@@ -400,21 +402,61 @@ def dumps(value: Any) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-def _previous(raw: dict[str, bytes], ctx: Any) -> dict[str, dict[str, Any]]:
-    listing = json.loads(raw[LISTING])["files"] if LISTING in raw else {}
-    if listing and ctx is None:
-        raise RuntimeError("roll-calls: the published votes can only be read inside a datasites run")
+INDEX_KEYS = ("session", "roll", "date", "question", "type", "result", "measure", "description", "totals", "path")
+Rows = dict[tuple[int, int], list[list[str]]]  # (session, roll) -> that vote's rows of member-votes.csv
+
+
+def _read(ctx: Any, entries: dict[str, dict[str, Any]], paths: list[str]) -> dict[str, bytes]:
+    """Published files, read back in parallel."""
     with ThreadPoolExecutor(max_workers=16) as pool:
-        bodies = dict(zip(listing, pool.map(ctx.read_blob, listing.values()))) if listing else {}
+        bodies = dict(zip(paths, pool.map(lambda p: ctx.read_blob(entries[p]["blob"]), paths)))
     missing = [p for p, b in bodies.items() if b is None]
     if missing:
         raise RuntimeError(f"roll-calls: {len(missing)} published vote files can't be read, e.g. {missing[0]}")
-    return {path: json.loads(body) for path, body in bodies.items()}
+    return bodies
 
 
-def build(raw: dict[str, bytes], ctx: Any = None) -> tuple[dict[str, bytes], dict[str, Any]]:
+def _index_row(record: dict[str, Any], path: str) -> dict[str, Any]:
+    return {k: {**record, "path": path}.get(k) for k in INDEX_KEYS}
+
+
+def _csv_rows(r: dict[str, Any]) -> list[list[str]]:
+    where = [r["chamber"], str(r["congress"]), str(r["session"]), str(r["roll"]), r["date"]]
+    return [[*where, *(v[k] or "" for k in ("member_id", "name", "party", "state", "vote", "position"))] for v in r["votes"]]
+
+
+def _published_rows(body: bytes, index: dict[str, dict[str, Any]]) -> Rows | None:
+    """A published member-votes.csv by vote, or None if its columns or row counts aren't what its index says."""
+    reader = csv.reader(io.StringIO(body.decode(), newline=""))
+    if next(reader, None) != CSV_COLUMNS:
+        return None
+    rows: Rows = {(v["session"], v["roll"]): [] for v in index.values()}
+    for row in reader:
+        key = (int(row[2]), int(row[3]))
+        if key not in rows:
+            return None
+        rows[key].append(row)
+    if any(len(rows[v["session"], v["roll"]]) != sum(v["totals"].values()) for v in index.values()):
+        return None
+    return rows
+
+
+def build(raw: dict[str, bytes], ctx: Any = None) -> tuple[dict[str, bytes | Kept], dict[str, Any]]:
+    """The published votes are carried over unread (Kept): reading all ~13,000 back took 12 minutes of a run on
+    2026-12-02, and more each day. A Congress with no new vote keeps its index and CSV too; one with new votes gets
+    them spliced into its published index and CSV. Only a Congress whose published index or CSV is missing or
+    doesn't match its vote files is rebuilt from those files. So a change to what
+    INDEX_KEYS lists rebuilds every Congress by itself, but a change to the CSV alone reaches a past Congress only
+    when its index also changes."""
     members = Members(raw["legislators/current"], raw["legislators/historical"])
-    records = _previous(raw, ctx)
+    listing = json.loads(raw[LISTING])["files"] if LISTING in raw else {}
+    if listing and ctx is None:
+        raise RuntimeError("roll-calls: the published votes can only be read inside a datasites run")
+    entries = ctx.previous_files() if listing else {}
+    if gone := [p for p, blob in listing.items() if entries.get(p, {}).get("blob") != blob]:
+        raise RuntimeError(f"roll-calls: the published version changed during the run, e.g. {gone[0]}")
+
+    records: dict[str, dict[str, Any]] = {}  # this run's new and refreshed votes
     for name in sorted(n for n in raw if n.startswith("vote/")):
         _, chamber, congress, session, roll = name.split("/")
         if chamber == "house":
@@ -425,36 +467,60 @@ def build(raw: dict[str, bytes], ctx: Any = None) -> tuple[dict[str, bytes], dic
             raise ValueError(f"{name}: the file is vote {record['congress']}-{record['session']} #{record['roll']}")
         record["totals"] = totals(record)
         records[vote_path(chamber, int(congress), int(session), int(roll))] = record
-    if not records:
+    if not records and not listing:
         raise ValueError("roll-calls: no votes")
 
-    files: dict[str, bytes] = {path: dumps(r) for path, r in records.items()}
-    by_congress: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    files: dict[str, bytes | Kept] = {path: Kept(entries[path]) for path in listing}
+    old: dict[tuple[str, int], set[str]] = {}
+    new: dict[tuple[str, int], dict[str, dict[str, Any]]] = {}
+    for path in listing:
+        chamber, congress = path.split("/")[:2]
+        old.setdefault((chamber, int(congress)), set()).add(path)
     for path, r in records.items():
-        by_congress.setdefault((r["chamber"], r["congress"]), []).append({**r, "path": path})
+        new.setdefault((r["chamber"], r["congress"]), {})[path] = r
+        files[path] = dumps(r)
+
+    wanted = ["index.json", *(f"{c}/{n}/index.json" for c, n in old)]
+    published = {p: json.loads(b) for p, b in _read(ctx, entries, [p for p in wanted if p in entries]).items()}
+    known = published.get("index.json", {}).get("chambers", {})
     coverage: dict[str, dict[str, Any]] = {"house": {}, "senate": {}}
-    rows = 0
-    for (chamber, congress), votes in sorted(by_congress.items()):
-        votes.sort(key=lambda r: (r["session"], r["roll"]))
-        files[f"{chamber}/{congress}/index.json"] = dumps({
-            "chamber": chamber,
-            "congress": congress,
-            "votes": [{k: r.get(k) for k in ("session", "roll", "date", "question", "type", "result", "measure", "description", "totals", "path")} for r in votes],
-        })
+    rows = votes = 0
+    for chamber, congress in sorted({*old, *new}):
+        paths, fresh = old.get((chamber, congress), set()), new.get((chamber, congress), {})
+        index_path, csv_path = f"{chamber}/{congress}/index.json", f"{chamber}/{congress}/member-votes.csv"
+        listed = published.get(index_path, {}).get("votes", [])
+        index = {v["path"]: v for v in listed if set(v) == set(INDEX_KEYS)}
+        usable = bool(paths) and set(index) == paths and len(listed) == len(paths) and csv_path in entries
+        covered = known.get(chamber, {}).get(str(congress), {})
+        if usable and not fresh and covered.get("votes") == len(paths):
+            files[index_path], files[csv_path] = Kept(entries[index_path]), Kept(entries[csv_path])
+            coverage[chamber][str(congress)] = covered
+            rows += sum(sum(v["totals"].values()) for v in index.values())
+            votes += len(paths)
+            continue
+        old_rows = _published_rows(_read(ctx, entries, [csv_path])[csv_path], index) if usable else None
+        if old_rows is None:  # rebuild from the vote files
+            bodies = _read(ctx, entries, sorted(paths - set(fresh)))
+            stored = {p: json.loads(b) for p, b in bodies.items()}
+            index = {p: _index_row(r, p) for p, r in stored.items()}
+            old_rows = {(r["session"], r["roll"]): _csv_rows(r) for r in stored.values()}
+        for path, r in fresh.items():
+            index[path] = _index_row(r, path)
+            old_rows[r["session"], r["roll"]] = _csv_rows(r)
+        ordered = sorted(index.values(), key=lambda v: (v["session"], v["roll"]))
+        files[index_path] = dumps({"chamber": chamber, "congress": congress, "votes": ordered})
+        table = [row for v in ordered for row in old_rows[v["session"], v["roll"]]]
         buf = io.StringIO()
-        writer = csv.writer(buf, lineterminator="\n")
-        writer.writerow(CSV_COLUMNS)
-        for r in votes:
-            for v in r["votes"]:
-                writer.writerow([chamber, congress, r["session"], r["roll"], r["date"], v["member_id"] or "", v["name"], v["party"], v["state"], v["vote"], v["position"]])
-                rows += 1
-        files[f"{chamber}/{congress}/member-votes.csv"] = buf.getvalue().encode()
+        csv.writer(buf, lineterminator="\n").writerows([CSV_COLUMNS, *table])
+        files[csv_path] = buf.getvalue().encode()
         coverage[chamber][str(congress)] = {
-            "votes": len(votes),
-            "first": votes[0]["date"],
-            "last": votes[-1]["date"],
-            "members_without_id": sum(1 for r in votes for v in r["votes"] if not v["member_id"]),
+            "votes": len(ordered),
+            "first": ordered[0]["date"],
+            "last": ordered[-1]["date"],
+            "members_without_id": sum(1 for row in table if not row[CSV_COLUMNS.index("member_id")]),
         }
+        rows += len(table)
+        votes += len(ordered)
     missing = json.loads(raw[LISTING])["missing"] if LISTING in raw else 0
     files["index.json"] = dumps({"about": ABOUT, "chambers": coverage, "history_complete": missing == 0, "votes_still_to_fetch": missing})
-    return files, {"rows": rows, "votes": len(records)}
+    return files, {"rows": rows, "votes": votes}
