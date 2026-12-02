@@ -189,15 +189,15 @@ def _senate_votes(ctx: Any, have: dict[tuple[str, int, int], set[int]]) -> list[
     return wanted
 
 
-def _chamber(ctx: Any, chamber: str, have: dict[tuple[str, int, int], set[int]], deadline: float) -> tuple[dict[str, bytes], int]:
+def _chamber(ctx: Any, chamber: str, have: dict[tuple[str, int, int], set[int]], deadline: float) -> tuple[dict[str, bytes], int | None]:
     """One chamber's new votes (and its REFRESH_RECENT newest, again), newest first, until PER_RUN votes, the
-    deadline, or a 403/429. Returns (raw files, votes still to fetch)."""
+    deadline, or a 403/429. Returns (raw files, votes still to fetch, or None if the chamber won't list its votes)."""
     started = time.monotonic()
     try:
         wanted = (_house_votes if chamber == "house" else _senate_votes)(ctx, have)
     except httpx.HTTPStatusError as err:
         _throttled(err, chamber, set())
-        return {}, 0
+        return {}, None
     todo = [w for i, w in enumerate(wanted) if i < REFRESH_RECENT or w[3] not in have.get(w[:3], set())]
     print(f"{chamber}: {len(wanted)} votes listed, {len(todo)} to fetch (found in {time.monotonic() - started:.0f}s)", flush=True)
     raw: dict[str, bytes] = {}
@@ -236,7 +236,7 @@ def collect(ctx: Any) -> dict[str, bytes]:
         raw.update(files)
     raw["legislators/current"] = ctx.get(LEGISLATORS["current"])
     raw["legislators/historical"] = ctx.get(LEGISLATORS["historical"])
-    raw[LISTING] = json.dumps({"files": listing, "missing": sum(missing for _, missing in results)}, sort_keys=True).encode()
+    raw[LISTING] = json.dumps({"files": listing, "missing": {"house": results[0][1], "senate": results[1][1]}}, sort_keys=True).encode()
     return raw
 
 
@@ -521,6 +521,16 @@ def build(raw: dict[str, bytes], ctx: Any = None) -> tuple[dict[str, bytes | Kep
         }
         rows += len(table)
         votes += len(ordered)
-    missing = json.loads(raw[LISTING])["missing"] if LISTING in raw else 0
-    files["index.json"] = dumps({"about": ABOUT, "chambers": coverage, "history_complete": missing == 0, "votes_still_to_fetch": missing})
+    # A chamber that wouldn't list its votes this run keeps its last published count; null if there is none.
+    counts = json.loads(raw[LISTING])["missing"] if LISTING in raw else {"house": 0, "senate": 0}
+    last = published.get("index.json", {}).get("votes_still_to_fetch_by_chamber", {})
+    left = {chamber: n if n is not None else last.get(chamber) for chamber, n in counts.items()}
+    total = None if None in left.values() else sum(left.values())
+    files["index.json"] = dumps({
+        "about": ABOUT,
+        "chambers": coverage,
+        "history_complete": total == 0,
+        "votes_still_to_fetch": total,
+        "votes_still_to_fetch_by_chamber": left,
+    })
     return files, {"rows": rows, "votes": votes}

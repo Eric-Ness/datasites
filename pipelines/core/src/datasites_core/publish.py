@@ -21,7 +21,9 @@ import inspect
 import io
 import os
 import subprocess
+import sys
 import threading
+import time
 import warnings
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -46,6 +48,7 @@ KEEP_PREVIOUS = 10
 SHARD_THRESHOLD = 2_000  # file maps larger than this are split into one blob per series
 LOCATIONS_INLINE_MAX = 500  # larger location maps go to their own blob
 UPLOAD_WORKERS = 16
+LIST_BLOBS_AFTER = 5_000  # files; fewer are checked one by one, 16 at a time, since the listing covers every dataset
 UPLOAD_BATCH = 64  # files in flight at once; bounds memory while uploading big versions
 
 
@@ -65,6 +68,23 @@ class RunResult:
             "blobs_written": self.blobs_written,
             "validation": self.report.as_dict() if self.report else None,
         }
+
+
+STEP_MIN_S = 5  # shorter steps aren't worth a log line
+
+
+class _Steps:
+    """Logs how long each slow step of a run took, so a slow run says which step it was."""
+
+    def __init__(self, ref: str):
+        self.ref = ref
+        self.since = time.monotonic()
+
+    def done(self, step: str) -> None:
+        now = time.monotonic()
+        if now - self.since >= STEP_MIN_S:
+            print(f"{self.ref}: {step} took {now - self.since:.0f}s", file=sys.stderr, flush=True)
+        self.since = now
 
 
 def sha256(data: bytes) -> str:
@@ -218,6 +238,7 @@ def _collect(
     fetcher: Fetcher,
     now: datetime,
     marked: frozenset[str] = frozenset(),
+    steps: _Steps | None = None,
 ):
     """Fetches every resource. Returns (bodies or None per resource, upstream state, normalized-content hash)."""
     normalize = getattr(module, "normalize", lambda _name, body: body)
@@ -227,6 +248,8 @@ def _collect(
     if hasattr(module, "collect"):
         ctx = CollectContext(contract, now, store)
         collected = module.collect(ctx)
+        if steps:
+            steps.done("collect")
         # Archived in parallel: a collect() can return thousands of files (roll-calls' vote XML), and one
         # existence check plus one upload each, in turn, took 17 minutes for 3,000 of them (2026-11-28).
         # Each distinct body once: files with the same bytes share a key, and two writers replacing one file at
@@ -234,6 +257,8 @@ def _collect(
         first = {sha256(body): name for name, body in reversed(collected.items())}
         with ThreadPoolExecutor(max_workers=UPLOAD_WORKERS) as pool:
             done = dict(zip(first, pool.map(lambda name: _archive(store, contract, name, f"{name}.bin", collected[name], marked), first.values())))
+        if steps:
+            steps.done(f"archiving {len(first)} raw files")
         for name, body in collected.items():
             archive = done[sha256(body)]
             bodies[name] = body
@@ -300,9 +325,12 @@ class _Uploader:
         self._existing: set[str] | None = None
 
     def _known(self, seen: int) -> set[str] | None:
-        """Past 50 files, one listing of the blob namespace beats thousands of existence checks."""
-        if self._existing is None and seen > 50:
-            self._existing = {k.rsplit("/", 1)[-1] for k in self.store.list("blobs/sha256/") if k not in self.marked}
+        """Past LIST_BLOBS_AFTER files, one listing of the blob namespace beats that many existence checks."""
+        if self._existing is None and seen > LIST_BLOBS_AFTER:
+            started = time.monotonic()
+            keys = self.store.list("blobs/sha256/")
+            print(f"listed {len(keys)} blobs in {time.monotonic() - started:.0f}s", file=sys.stderr, flush=True)
+            self._existing = {k.rsplit("/", 1)[-1] for k in keys if k not in self.marked}
         return self._existing
 
     def _put(self, digest: str, out: Output, check_exists: bool) -> None:
@@ -381,10 +409,12 @@ def run_dataset(
     state["last_attempt_at"] = iso(now)
     module = importlib.import_module(contract.pipeline)
     transform_version = pipeline_version(module)
+    steps = _Steps(contract.ref)
 
     try:
         marked = frozenset(load_candidates(store)["keys"])
-        bodies, upstream, content_hash = _collect(module, contract, store, state, fetcher, now, marked)
+        bodies, upstream, content_hash = _collect(module, contract, store, state, fetcher, now, marked, steps)
+        steps.done("fetching" if not hasattr(module, "collect") else "change check")
         fingerprint = sha256(f"{content_hash}:{contract.version}:{core_version}:{transform_version}".encode())
         manifest, manifest_etag = get_json(store, manifest_key(contract.site, contract.id))
         source_updated = max((u for u in (http_date_to_iso(x.get("last_modified")) for x in upstream.values()) if u), default=None)
@@ -445,7 +475,9 @@ def run_dataset(
                 outputs = build_table_outputs(contract, frame).items()
             table = frame
 
+        steps.done("building")
         files = {**{path: uploader.keep(path, entry) for path, entry in kept.items()}, **uploader.upload(outputs)}
+        steps.done(f"uploading {uploader.written} of {len(files)} files")
         tree = tree_hash({path: f["blob"] for path, f in files.items()})
         vid = f"{now.strftime('%Y-%m-%d')}.{tree[:10]}"
 
@@ -542,6 +574,7 @@ def run_dataset(
 
         write_manifest(store, contract, advance(manifest, contract, vid, now), manifest_etag)
         rebuild_catalog(store, contract.site)
+        steps.done("validating and publishing")
         return succeed("published", vid, report, uploader.written)
 
     except Exception as err:
