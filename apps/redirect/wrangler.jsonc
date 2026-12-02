@@ -19,6 +19,7 @@
     { "pattern": "www.healthdata.dev", "custom_domain": true },
     { "pattern": "www.housingdata.dev", "custom_domain": true },
     { "pattern": "www.justicedata.dev", "custom_domain": true },
+    { "pattern": "www.pollutiondata.dev", "custom_domain": true },
     { "pattern": "www.satellitedata.dev", "custom_domain": true },
     { "pattern": "www.visualizedata.dev", "custom_domain": true },
     { "pattern": "www.waterdata.dev", "custom_domain": true },

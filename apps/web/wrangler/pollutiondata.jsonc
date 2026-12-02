@@ -1,8 +1,7 @@
 // pollutiondata.dev: an assets-only Worker (no script) serving the static site built into ../dist/pollutiondata.
 // Build first:  SITE=pollutiondata pnpm --filter @datasites/web run build
 // Deploy:       pnpm --filter @datasites/web exec wrangler deploy -c wrangler/pollutiondata.jsonc
-// Not deployed yet (status coming-soon; apps/coming-soon holds the domain until launch): add the site to WEB_SITES in deploy.yml and api.pollutiondata.dev /
-// www.pollutiondata.dev routes, and set status: live, in the launch change.
+// Launched by deploy.yml.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "web-pollutiondata",
