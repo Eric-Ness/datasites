@@ -22,7 +22,7 @@ import shutil
 import sys
 import time
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -120,23 +120,26 @@ def acquire(client: httpx.Client, folder: Path, source: Source, known: dict[str,
             return "unchanged"
     key = hashlib.sha256(source.url.encode()).hexdigest()[:16]
     part, note = folder / "partial" / f"{key}.part", folder / "partial" / f"{key}.json"
-    for attempt in range(6):
+    stalls, validator = 0, None
+    while stalls < 6:
         have = part.stat().st_size if part.exists() else 0
         tag = json.loads(note.read_text(encoding="utf-8")).get("validator") if have and note.exists() else None
         ask = dict(headers)
-        if have and tag:  # resume only if the source can prove it is still the same file
-            ask = {"Accept-Encoding": "identity", "Range": f"bytes={have}-", "If-Range": tag}
+        if have and (tag or source.md5):  # resume only if the source, or a checksum afterwards, proves it is the same file
+            ask = {"Accept-Encoding": "identity", "Range": f"bytes={have}-", **({"If-Range": tag} if tag else {})}
         res = _request(client, source.url, ask, sleep=sleep)
         try:
             if res.status_code == 304:
                 return "unchanged"
             if res.status_code == 416:
                 part.unlink(missing_ok=True)
+                stalls += 1
                 continue
             res.raise_for_status()
             resumed = res.status_code == 206 and res.headers.get("content-range", "").startswith(f"bytes {have}-")
             if res.status_code == 206 and not resumed:
                 part.unlink(missing_ok=True)
+                stalls += 1
                 continue
             etag = res.headers.get("etag")
             validator = etag if etag and not etag.startswith("W/") else res.headers.get("last-modified")
@@ -151,9 +154,11 @@ def acquire(client: httpx.Client, folder: Path, source: Source, known: dict[str,
                 raise httpx.ReadError(f"got {part.stat().st_size} of {total} bytes")
             break
         except httpx.TransportError:
-            if attempt == 5:
+            grew = part.exists() and part.stat().st_size > have
+            stalls = 0 if grew and (validator or source.md5) else stalls + 1  # a slow host that makes progress is not a failure
+            if stalls == 6:
                 raise
-            sleep(10 * (attempt + 1))
+            sleep(10 * (stalls + 1))
         finally:
             res.close()
     else:
@@ -207,7 +212,14 @@ def links(html: str, base: str) -> list[str]:
 
 
 def ejscreen(client):
-    return _zenodo(client, 14767363)
+    """Zenodo serves about 50 KB/s; the Internet Archive item holds the same ZIPs (equal MD5s on 2026-12-02) except 2019."""
+    item = "fed-archive-epa-combined-2026"
+    fast = {f["name"]: f.get("md5") for f in json.loads(_text(client, f"https://archive.org/metadata/{item}"))["files"]}
+    files = [
+        replace(s, url=f"https://archive.org/download/{item}/{s.name}") if s.md5 and fast.get(s.name) == s.md5 else s
+        for s in _zenodo(client, 14767363)
+    ]
+    return sorted(files, key=lambda s: "zenodo.org" in s.url)  # the slow ones last
 
 
 def eji(client):

@@ -58,6 +58,24 @@ def test_a_dropped_download_resumes_where_it_stopped(tmp_path):
     assert next(tmp_path.glob("files/*/file.csv")).read_bytes() == b"first-half2"
 
 
+def test_without_a_validator_a_known_checksum_allows_resuming(tmp_path):
+    seen = []
+
+    class Drops(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b"abc"
+            raise httpx.ReadError("dropped")
+
+    def handler(request):
+        seen.append(request.headers.get("range"))
+        if len(seen) == 1:
+            return httpx.Response(200, stream=Drops(), headers={"content-length": "6"})
+        return httpx.Response(206, content=b"def", headers={"content-length": "3", "content-range": "bytes 3-5/6"})
+
+    assert go(handler, tmp_path, md5=hashlib.md5(b"abcdef").hexdigest())[0] == "new"
+    assert seen == [None, "bytes=3-"]
+
+
 def test_a_file_that_fails_the_archives_checksum_is_not_kept(tmp_path):
     with pytest.raises(ValueError, match="stated size or MD5"):
         go(lambda r: httpx.Response(200, content=b"bad"), tmp_path, md5=hashlib.md5(b"good").hexdigest())

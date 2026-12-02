@@ -62,7 +62,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Availability:** removed by EPA; a 404 today does not show it is permanent. PEDP runs a rebuilt v2.3 tool [V], which is a reconstruction. Removal date 5 February 2025 [U].
 - **Coverage and gaps:** annual, 2015-2024, block group, and tract in later years [V]. The Internet Archive item claims 2015-2024 but has no 2019 [V]. No 2025 release located [U].
 - **Acquisition and storage:** stream the ten ZIPs from Zenodo and check MD5, then compare members with Wayback captures. 24.8 GB; the CSVs alone would be a small fraction of it, since the geodatabases dominate [U].
-- **Quality and verification:** Zenodo and Internet Archive sizes match for the nine years both have [V]; contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
+- **Quality and verification:** Zenodo and Internet Archive MD5s match for the nine years both have [V], so the archive.org copy (faster) is fetched and checked against Zenodo; contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
 - **License:** EPA work, public domain in origin [U]; Zenodo labels its deposit CC BY 4.0 and Dataverse CC0 [V]. Credit the depositor either way.
 - **Integration and open issues:** `table` per year at tract level, plus original files. Block-group CSVs exceed what the table API serves, so publish them as downloads. Waits on the preservation store.
 
