@@ -2901,6 +2901,141 @@
     "partition": null
   },
   {
+    "site": "pollutiondata",
+    "id": "toxic-releases",
+    "kind": "table",
+    "title": "Toxic chemical releases by county (EPA Toxics Release Inventory)",
+    "description": "Toxic chemicals that industrial facilities reported releasing in every US county and state and the nation, each year since 1987: pounds released to the air, to water, underground and to land on site, and sent off site for disposal, with the number of facilities and reports. Counted for all chemicals and for carcinogens, hazardous air pollutants, persistent bioaccumulative toxics and PFAS.",
+    "cadence": "P1Y",
+    "check_every": "P7D",
+    "sla": "P24M",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "US EPA, Toxics Release Inventory Basic Plus data files",
+      "publisher": "US Environmental Protection Agency",
+      "url": "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "US Environmental Protection Agency, Toxics Release Inventory (TRI) Program, Basic Plus data files. Aggregated by pollutiondata.dev."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "year",
+        "type": "year",
+        "unit": null,
+        "nullable": false,
+        "description": "Reporting year"
+      },
+      {
+        "name": "location",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "us-county-<5-digit FIPS>, us-<state>, or usa. Connecticut uses its former counties"
+      },
+      {
+        "name": "chemicals",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "all, carcinogen, hazardous-air-pollutant, pbt (persistent bioaccumulative toxics and dioxins) or pfas"
+      },
+      {
+        "name": "facilities",
+        "type": "int",
+        "unit": "facilities",
+        "nullable": false,
+        "description": "Facilities with at least one report"
+      },
+      {
+        "name": "reports",
+        "type": "int",
+        "unit": "reports",
+        "nullable": false,
+        "description": "Reports, one per facility and chemical (Form R and Form A)"
+      },
+      {
+        "name": "form_a_reports",
+        "type": "int",
+        "unit": "reports",
+        "nullable": false,
+        "description": "Form A reports: below the reporting amount, so they give no pounds"
+      },
+      {
+        "name": "air",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "Released to the air (fugitive and stack)"
+      },
+      {
+        "name": "water",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "Discharged to streams and other surface water"
+      },
+      {
+        "name": "underground",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "Injected underground on site"
+      },
+      {
+        "name": "land",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "Put on land on site (landfills, impoundments, land treatment, other disposal)"
+      },
+      {
+        "name": "on_site",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "All on-site releases, as EPA totals them"
+      },
+      {
+        "name": "off_site",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "Sent off site for disposal or other release"
+      },
+      {
+        "name": "total",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": false,
+        "description": "On-site releases plus off-site disposal"
+      },
+      {
+        "name": "source_url",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The EPA file the row was counted from"
+      },
+      {
+        "name": "source_modified",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The EPA file's Last-Modified time when it was counted (unchanged means the row is reused)"
+      }
+    ],
+    "key": [
+      "year",
+      "location",
+      "chemicals"
+    ],
+    "partition": "year"
+  },
+  {
     "site": "satellitedata",
     "id": "gp-current",
     "kind": "table",
