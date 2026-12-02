@@ -174,7 +174,7 @@ Each site launches straight to its real website: the static site on the apex dom
 
 When every site is launched, `pnpm verify:live` (no `--sites`) also checks the votingdata.net redirect.
 
-The coming-soon Worker (`apps/coming-soon`) is not deployed by the workflow. To put a placeholder with signups on a domain that isn't ready, deploy it by hand with only that domain in its routes. It needs a Turnstile widget (section 2, step 5) and `pnpm --filter @datasites/coming-soon exec wrangler secret put TURNSTILE_SECRET_KEY`.
+The coming-soon Worker (`apps/coming-soon`) is not deployed by the workflow. To put a placeholder with signups on a domain that isn't ready, deploy it by hand with only that domain in its routes. Its signup form shows only once it has a Turnstile widget (section 2, step 5) and `pnpm --filter @datasites/coming-soon exec wrangler secret put TURNSTILE_SECRET_KEY`.
 
 ---
 

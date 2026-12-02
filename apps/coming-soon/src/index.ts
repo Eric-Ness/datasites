@@ -20,6 +20,11 @@ function html(body: string, status = 200): Response {
   });
 }
 
+/** Signups need the Turnstile secret outside development; without it the page shows no form. */
+function signupsOpen(env: Env): boolean {
+  return Boolean(env.TURNSTILE_SECRET_KEY) || env.ENV !== "production";
+}
+
 async function verifyTurnstile(env: Env, token: string, ip: string | null): Promise<boolean> {
   const secret = env.TURNSTILE_SECRET_KEY;
   if (!secret) {
@@ -42,7 +47,7 @@ async function signup(request: Request, env: Env, site: Site, query: string): Pr
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const page = (kind: "ok" | "error", text: string, status: number) =>
     html(
-      comingSoonPage(site, { turnstileSiteKey: env.TURNSTILE_SITE_KEY, query, notice: { kind, text }, email }),
+      comingSoonPage(site, { signups: signupsOpen(env), turnstileSiteKey: env.TURNSTILE_SITE_KEY, query, notice: { kind, text }, email }),
       status,
     );
 
@@ -79,10 +84,10 @@ export default {
     const query = dev ? `?site=${site.id}` : "";
 
     if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
-      return html(comingSoonPage(site, { turnstileSiteKey: env.TURNSTILE_SITE_KEY, query }));
+      return html(comingSoonPage(site, { signups: signupsOpen(env), turnstileSiteKey: env.TURNSTILE_SITE_KEY, query }));
     }
     if (url.pathname === "/signup" && request.method === "POST") return signup(request, env, site, query);
-    if (url.pathname === "/privacy") return html(privacyPage(site, query));
+    if (url.pathname === "/privacy") return html(privacyPage(site, query, signupsOpen(env)));
     if (url.pathname === "/favicon.svg") {
       return new Response(favicon(site.id), {
         headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" },

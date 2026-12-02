@@ -85,6 +85,17 @@ describe("coming-soon pages", () => {
     expect(await (await call("https://airdata.dev/robots.txt", undefined, env([]))).text()).toContain("Allow: /");
   });
 
+  it("leaves out the signup form, script and signup wording when no Turnstile secret is set", async () => {
+    const closed = env([], { TURNSTILE_SECRET_KEY: undefined });
+    const body = await (await call("https://pollutiondata.dev/", undefined, closed)).text();
+    expect(body).toContain("Pollution Data is coming soon");
+    expect(body).not.toContain("<form");
+    expect(body).not.toContain("challenges.cloudflare.com");
+    const privacy = await (await call("https://pollutiondata.dev/privacy", undefined, closed)).text();
+    expect(privacy).toContain("hello@pollutiondata.dev");
+    expect(privacy).not.toContain("launch email");
+  });
+
   it("redirects other paths to the home page", async () => {
     const res = await call("https://airdata.dev/anything", undefined, env([]));
     expect(res.status).toBe(302);
