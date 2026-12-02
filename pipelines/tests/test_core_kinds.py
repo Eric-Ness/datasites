@@ -13,7 +13,9 @@ from datasites_core import publish
 from datasites_core.contracts import ContractError, parse_contract
 from datasites_core.fetch import Fetched
 from datasites_core.layout import blob_key, manifest_key, version_key
-from datasites_core.store import get_json
+from datasites_core.outputs import Kept
+from datasites_core.retention import CANDIDATES_KEY
+from datasites_core.store import get_json, put_json
 
 NOW = datetime(2026, 10, 24, 12, 0, tzinfo=timezone.utc)
 SOURCE = {
@@ -245,6 +247,37 @@ def test_build_gets_a_read_only_context_with_previous_files(store):
     c2 = contract(kind="files", pipeline="fake_files_ctx", checks={"required_files": ["keep.txt"]}, version=2)
     publish.run_dataset(c2, store, fetcher=static_fetcher({"https://example.org/s": b"v2"}), now=NOW)
     assert "keep.txt" in seen["previous"] and seen["prior_body"] == b"v1"
+
+
+def test_a_kept_file_is_carried_over_unread_unless_it_is_marked_for_collection(store):
+    def build(raw, ctx):
+        kept = {p: Kept(e) for p, e in ctx.previous_files().items()}
+        return {**kept, f"{raw['s'].decode()}.txt": raw["s"]}, {"rows": 1}
+
+    page = {}
+    install("fake_kept", collect=lambda ctx: dict(page), build=build)
+    c = contract(kind="files", pipeline="fake_kept", checks={"required_files": ["v1.txt"]})
+
+    def run(body):
+        page["s"] = body
+        result = publish.run_dataset(c, store, now=NOW)
+        return get_json(store, version_key(c.site, c.id, result.version))[0]["files"]
+
+    first = run(b"v1")
+    key = blob_key(first["v1.txt"]["blob"])
+    reads, writes, get, put = [], [], store.get, store.put
+    store.get = lambda k: (reads.append(k), get(k))[1]
+    store.put = lambda k, *a, **kw: (writes.append(k), put(k, *a, **kw))[1]
+    second = run(b"v2")
+    assert second["v1.txt"] == first["v1.txt"] and set(second) == {"v1.txt", "v2.txt"}
+    assert key not in reads and key not in writes
+    put_json(store, CANDIDATES_KEY, {"marked_at": "2026-10-23T00:00:00Z", "keys": [key]})
+    run(b"v3")
+    assert key in writes  # rewritten, so the sweep sees it is in use
+    put_json(store, CANDIDATES_KEY, {"marked_at": "2026-10-23T00:00:00Z", "keys": [key]})
+    store.delete(key)
+    with pytest.raises(RuntimeError, match="v1.txt: the published blob .* is missing"):
+        run(b"v4")
 
 
 def test_manifest_written_once_per_publish(store):

@@ -21,6 +21,7 @@ import httpx
 import pytest
 
 from datasites_core.contracts import load_contract
+from datasites_core.outputs import Kept
 from datasites_core.validate import validate_files
 from datasites_voting import roll_calls as rc
 
@@ -94,11 +95,13 @@ class FakeChambers:
         self.previous = previous or {}
         self.house_2026 = house_2026
         self.urls: list[str] = []
+        self.reads: list[str] = []
 
     def previous_files(self):
         return {path: {"blob": f"blob:{path}"} for path in self.previous}
 
     def read_blob(self, sha):
+        self.reads.append(sha.removeprefix("blob:"))
         return self.previous.get(sha.removeprefix("blob:"))
 
     def get(self, url, timeout=120):
@@ -171,6 +174,72 @@ def test_the_archive_grows_and_old_votes_are_carried(monkeypatch):
     assert collections.Counter(r["position"] for r in rows)["yea"] > 0
     coverage = json.loads(files2["index.json"])["chambers"]
     assert coverage["house"]["119"]["votes"] == 10 and coverage["senate"]["119"]["votes"] == 3
+
+
+def bodies(files, previous):
+    """build()'s files as bytes: what it carried over unread comes from the published version."""
+    return {p: previous[b.entry["blob"].removeprefix("blob:")] if isinstance(b, Kept) else b for p, b in files.items()}
+
+
+@pytest.fixture
+def day_one(monkeypatch):
+    monkeypatch.setattr(rc, "PER_RUN", {"house": 100, "senate": 100})
+    monkeypatch.setattr(rc, "REFRESH_RECENT", 1)
+    ctx = FakeChambers()
+    return rc.build(rc.collect(ctx), ctx)
+
+
+def day_two(previous):
+    ctx = FakeChambers(previous=previous, house_2026=7)
+    raw = rc.collect(ctx)
+    return ctx, *rc.build(raw, ctx)
+
+
+def test_new_votes_are_spliced_in_without_reading_the_published_ones(day_one):
+    previous, _ = day_one
+    ctx, files, stats = day_two(previous)
+    assert not [p for p in ctx.reads if p.count("/") == 3]  # no vote file is read back
+    assert isinstance(files["house/119/1/0001.json"], Kept)
+    # The same bytes as a build from nothing, and as a rebuild from the vote files alone.
+    everything = FakeChambers(house_2026=7)
+    full, full_stats = rc.build(rc.collect(everything), everything)
+    assert (bodies(files, previous), stats) == (full, full_stats)
+    ctx, rebuilt, rebuilt_stats = day_two({p: b for p, b in previous.items() if p.count("/") == 3})
+    assert len([p for p in ctx.reads if p.count("/") == 3]) == 11 - 1  # all but the refreshed Senate vote
+    assert (bodies(rebuilt, previous), rebuilt_stats) == (full, full_stats)
+
+
+def test_a_congress_without_new_votes_keeps_its_index_and_csv(day_one, monkeypatch):
+    previous, before = day_one
+    ctx = FakeChambers(previous=previous)
+    raw = {k: v for k, v in rc.collect(ctx).items() if not k.startswith("vote/senate/")}
+    files, stats = rc.build(raw, ctx)
+    assert isinstance(files["senate/119/index.json"], Kept) and isinstance(files["senate/119/member-votes.csv"], Kept)
+    assert "senate/119/member-votes.csv" not in ctx.reads
+    assert bodies(files, previous) == previous and stats == before
+
+
+@pytest.mark.parametrize("damage", ["csv short a row", "csv columns", "index short a vote", "index columns", "no csv"])
+def test_a_published_index_or_csv_that_does_not_fit_is_rebuilt_from_the_vote_files(day_one, damage):
+    previous = dict(day_one[0])
+    index, table = "house/119/index.json", "house/119/member-votes.csv"
+    doc = json.loads(previous[index])
+    if damage == "csv short a row":
+        previous[table] = previous[table].rsplit(b"\n", 2)[0] + b"\n"
+    elif damage == "csv columns":
+        previous[table] = previous[table].replace(b"position", b"stance", 1)
+    elif damage == "no csv":
+        del previous[table]
+    elif damage == "index short a vote":
+        doc["votes"].pop(0)
+    else:
+        del doc["votes"][0]["measure"]
+    previous[index] = rc.dumps(doc)
+    ctx, files, stats = day_two(previous)
+    everything = FakeChambers(house_2026=7)
+    full, full_stats = rc.build(rc.collect(everything), everything)
+    assert "house/119/1/0001.json" in ctx.reads
+    assert (bodies(files, previous), stats) == (full, full_stats)
 
 
 def test_a_vote_file_that_is_another_vote_is_rejected(monkeypatch):
