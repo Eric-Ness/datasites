@@ -75,7 +75,6 @@ COLUMNS = list(SCHEMA)
 
 # Names the registry can't match: former counties, and places EPA names its own way.
 SPECIAL = {
-    ("AK", "ALEUTIANSWESTCENSUSARE"): "02016",
     ("AK", "ANCHORAGEBOROUGH"): "02020",
     ("AK", "PRINCEOFWALESKETCHIKAN"): "02201", ("AK", "PRINCEOFWALESOUTERKETCHIKAN"): "02201",
     ("AK", "VALDEZCORDOVA"): "02261", ("AK", "WADEHAMPTON"): "02270", ("AK", "SKAGWAYYAKUTATANGOON"): "02231",
@@ -170,6 +169,9 @@ def registry_names() -> dict[tuple[str, str], str]:
             continue
         state = loc["parent"].removeprefix("us-").upper()
         full[(state, squash(loc["name"]))] = loc_id
+        full.setdefault(
+            (state, squash(loc["name"][:25])), loc_id
+        )  # EPA cuts names at 25 characters
         short.setdefault((state, squash(KIND.sub("", loc["name"].upper()))), set()).add(
             loc_id
         )

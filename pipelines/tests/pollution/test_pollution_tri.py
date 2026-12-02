@@ -149,6 +149,7 @@ def test_groups_follow_the_flags(tmp_path):
         ("WI", "ST. CROIX ISLAND", "55109"), ("VI", "ST. CROIX ISLAND", "78010"), ("OK", "CADDO PARISH", "40015"),
         ("LA", "CADDO", "22017"), ("VA", "BEDFORD (CITY)", "51515"), ("VA", "BEDFORD", "51019"),
         ("AK", "ALEUTIANS WEST CENSUS ARE", "02016"),
+        ("AK", "SOUTHEAST FAIRBANKS CENSU", "02240"),
     ],
 )  # fmt: skip
 def test_county_names(state, name, fips):
