@@ -268,13 +268,17 @@ def food_security(client):
     media = "https://www.ers.usda.gov/media"
     charts = ("6985/foodsecurepie", "6986/householdpie", "6987/insecurity", "6988/mapdata", "6990/trends", "6991/verylow")
     out = _named(f"{media}/{c}.xlsx" for c in charts)
+    docs = links(_text(client, techdocs := "https://www2.census.gov/programs-surveys/cps/techdocs/"), techdocs)
     for y in range(2010, 2025):
         base = f"https://www2.census.gov/programs-surveys/cps/datasets/{y}/supp/"
-        wanted = re.compile(rf"/(dec{y % 100:02d}(pub|hhrep)\.zip|cps_foodsecurity[^/]*|cpsdec{y % 100:02d}[^/]*)$")
+        wanted = re.compile(rf"/(dec{y % 100:02d}(pub|hhrep)\.zip|cps_foodsecurity[^/]*|cpsdec(20)?{y % 100:02d}[^/]*)$")
         found = [u for u in links(_text(client, base), base) if wanted.search(u)]
         if not any(u.endswith("pub.zip") for u in found):
             raise ValueError(f"{base} lists no public-use file")
-        out += _named([*found, f"https://www2.census.gov/programs-surveys/cps/techdocs/cpsdec{y % 100:02d}.pdf"])
+        manual = [u for u in docs if re.search(rf"/cpsdec(20)?{y % 100:02d}\.pdf$", u)]  # 2011 alone is cpsdec2011.pdf
+        if not manual:
+            raise ValueError(f"{techdocs} lists no December {y} documentation")
+        out += _named([*found, *manual])
     return out
 
 

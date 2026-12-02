@@ -107,3 +107,26 @@ def test_names_and_listings_cannot_escape_the_folder():
     assert a._safe("../../x y.csv") == "_.._x_y.csv"
     html = '<a href="ok.csv">x</a><a href="/elsewhere.csv">x</a><a href="?C=N">x</a>'
     assert a.links(html, "https://s.test/d/") == ["https://s.test/d/ok.csv"]
+
+
+def census(request, drop=""):
+    """Census listings as they were on 2026-12-02, when only the December 2011 manual spelled out its year."""
+    path = request.url.path
+    if path.endswith("/techdocs/"):
+        names = ["cpsdec2011.pdf" if y == 2011 else f"cpsdec{y % 100:02d}.pdf" for y in range(1998, 2025)]
+        names = [n for n in names if n != drop]
+    else:
+        yy = path.split("/")[-3][2:]
+        names = [f"dec{yy}pub.zip", f"dec{yy}pub.dat.gz"]
+    return httpx.Response(200, text="".join(f'<a href="{n}">{n}</a>' for n in names))
+
+
+def test_each_food_security_year_gets_its_own_manual_however_it_is_spelled():
+    names = [s.name for s in a.food_security(client(census))]
+    manuals = [n for n in names if n.startswith("cpsdec")]
+    assert manuals == ["cpsdec10.pdf", "cpsdec2011.pdf", *(f"cpsdec{y}.pdf" for y in range(12, 25))]
+
+
+def test_a_food_security_year_without_a_manual_is_an_error():
+    with pytest.raises(ValueError, match="December 2012"):
+        a.food_security(client(lambda r: census(r, drop="cpsdec12.pdf")))
