@@ -11,6 +11,7 @@ import io
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Any
 
 import polars as pl
 
@@ -38,6 +39,14 @@ class Output:
     body: bytes
     content_type: str
     rows: int
+
+
+@dataclass(frozen=True)
+class Kept:
+    """In build()'s result, a file carried over unchanged from the published version: its entry from
+    ctx.previous_files(). Nothing is read or uploaded, so an archive of thousands of files grows cheaply."""
+
+    entry: dict[str, Any]
 
 
 def _dumps(value) -> str:

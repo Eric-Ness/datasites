@@ -21,6 +21,7 @@ import httpx
 import pytest
 
 from datasites_core.contracts import load_contract
+from datasites_core.outputs import Kept
 from datasites_core.validate import validate_files
 from datasites_voting import roll_calls as rc
 
@@ -94,11 +95,13 @@ class FakeChambers:
         self.previous = previous or {}
         self.house_2026 = house_2026
         self.urls: list[str] = []
+        self.reads: list[str] = []
 
     def previous_files(self):
         return {path: {"blob": f"blob:{path}"} for path in self.previous}
 
     def read_blob(self, sha):
+        self.reads.append(sha.removeprefix("blob:"))
         return self.previous.get(sha.removeprefix("blob:"))
 
     def get(self, url, timeout=120):
@@ -146,7 +149,7 @@ def test_first_run_takes_the_newest_votes_first_and_counts_the_rest(monkeypatch)
     fetched = sorted(k for k in raw if k.startswith("vote/"))
     # The chambers take turns, newest first: the three Senate votes aren't starved by the House's eight.
     assert len(fetched) == 6
-    assert json.loads(raw[rc.LISTING])["missing"] == (5 + 3 + 3) - 6
+    assert json.loads(raw[rc.LISTING])["missing"] == {"house": 8 - 3, "senate": 0}
     assert fetched == sorted(["vote/house/119/2/5", "vote/house/119/2/4", "vote/house/119/2/3", "vote/senate/119/2/3", "vote/senate/119/2/2", "vote/senate/119/2/1"])
 
 
@@ -173,6 +176,72 @@ def test_the_archive_grows_and_old_votes_are_carried(monkeypatch):
     assert coverage["house"]["119"]["votes"] == 10 and coverage["senate"]["119"]["votes"] == 3
 
 
+def bodies(files, previous):
+    """build()'s files as bytes: what it carried over unread comes from the published version."""
+    return {p: previous[b.entry["blob"].removeprefix("blob:")] if isinstance(b, Kept) else b for p, b in files.items()}
+
+
+@pytest.fixture
+def day_one(monkeypatch):
+    monkeypatch.setattr(rc, "PER_RUN", {"house": 100, "senate": 100})
+    monkeypatch.setattr(rc, "REFRESH_RECENT", 1)
+    ctx = FakeChambers()
+    return rc.build(rc.collect(ctx), ctx)
+
+
+def day_two(previous):
+    ctx = FakeChambers(previous=previous, house_2026=7)
+    raw = rc.collect(ctx)
+    return ctx, *rc.build(raw, ctx)
+
+
+def test_new_votes_are_spliced_in_without_reading_the_published_ones(day_one):
+    previous, _ = day_one
+    ctx, files, stats = day_two(previous)
+    assert not [p for p in ctx.reads if p.count("/") == 3]  # no vote file is read back
+    assert isinstance(files["house/119/1/0001.json"], Kept)
+    # The same bytes as a build from nothing, and as a rebuild from the vote files alone.
+    everything = FakeChambers(house_2026=7)
+    full, full_stats = rc.build(rc.collect(everything), everything)
+    assert (bodies(files, previous), stats) == (full, full_stats)
+    ctx, rebuilt, rebuilt_stats = day_two({p: b for p, b in previous.items() if p.count("/") == 3})
+    assert len([p for p in ctx.reads if p.count("/") == 3]) == 11 - 1  # all but the refreshed Senate vote
+    assert (bodies(rebuilt, previous), rebuilt_stats) == (full, full_stats)
+
+
+def test_a_congress_without_new_votes_keeps_its_index_and_csv(day_one, monkeypatch):
+    previous, before = day_one
+    ctx = FakeChambers(previous=previous)
+    raw = {k: v for k, v in rc.collect(ctx).items() if not k.startswith("vote/senate/")}
+    files, stats = rc.build(raw, ctx)
+    assert isinstance(files["senate/119/index.json"], Kept) and isinstance(files["senate/119/member-votes.csv"], Kept)
+    assert "senate/119/member-votes.csv" not in ctx.reads
+    assert bodies(files, previous) == previous and stats == before
+
+
+@pytest.mark.parametrize("damage", ["csv short a row", "csv columns", "index short a vote", "index columns", "no csv"])
+def test_a_published_index_or_csv_that_does_not_fit_is_rebuilt_from_the_vote_files(day_one, damage):
+    previous = dict(day_one[0])
+    index, table = "house/119/index.json", "house/119/member-votes.csv"
+    doc = json.loads(previous[index])
+    if damage == "csv short a row":
+        previous[table] = previous[table].rsplit(b"\n", 2)[0] + b"\n"
+    elif damage == "csv columns":
+        previous[table] = previous[table].replace(b"position", b"stance", 1)
+    elif damage == "no csv":
+        del previous[table]
+    elif damage == "index short a vote":
+        doc["votes"].pop(0)
+    else:
+        del doc["votes"][0]["measure"]
+    previous[index] = rc.dumps(doc)
+    ctx, files, stats = day_two(previous)
+    everything = FakeChambers(house_2026=7)
+    full, full_stats = rc.build(rc.collect(everything), everything)
+    assert "house/119/1/0001.json" in ctx.reads
+    assert (bodies(files, previous), stats) == (full, full_stats)
+
+
 def test_a_vote_file_that_is_another_vote_is_rejected(monkeypatch):
     monkeypatch.setattr(rc, "PER_RUN", {"house": 100, "senate": 100})
     ctx = FakeChambers()
@@ -197,7 +266,26 @@ def test_a_throttled_chamber_is_left_alone_and_the_rest_is_kept(monkeypatch):
     assert senate == ["vote/senate/119/2/3"]  # vote 3 fetched, then 403 on vote 2: vote 1 isn't even asked for
     assert not any("vote_119_2_00001" in u for u in ctx.urls)
     assert len([k for k in raw if k.startswith("vote/house/")]) == 8
-    assert json.loads(raw[rc.LISTING])["missing"] == 2
+    assert json.loads(raw[rc.LISTING])["missing"] == {"house": 0, "senate": 2}
+
+
+@pytest.mark.parametrize(("known", "left", "total"), [({"house": 9, "senate": 40}, 40, 40), (None, None, None), ({"house": 9, "senate": 0}, 0, 0)])
+def test_a_chamber_that_will_not_list_its_votes_is_not_counted_as_complete(day_one, known, left, total):
+    class Blocked(FakeChambers):
+        def get(self, url, timeout=120):
+            if "senate.gov" in url:
+                raise httpx.HTTPStatusError("403", request=httpx.Request("GET", url), response=httpx.Response(403))
+            return super().get(url, timeout)
+
+    previous = dict(day_one[0])
+    doc = json.loads(previous["index.json"])
+    doc.pop("votes_still_to_fetch_by_chamber")  # versions published before 2026-12-03 have none
+    previous["index.json"] = rc.dumps({**doc, **({"votes_still_to_fetch_by_chamber": known} if known else {})})
+    ctx = Blocked(previous=previous)
+    index = json.loads(rc.build(rc.collect(ctx), ctx)[0]["index.json"])
+    assert index["votes_still_to_fetch_by_chamber"] == {"house": 0, "senate": left}
+    assert index["votes_still_to_fetch"] == total and index["history_complete"] is (total == 0)
+    assert index["chambers"]["senate"]["119"]["votes"] == 3  # what was published stays
 
 
 def test_output_passes_the_contract(monkeypatch):
@@ -214,5 +302,5 @@ def test_fetching_stops_at_the_time_budget_and_keeps_what_it_has(monkeypatch):
     monkeypatch.setattr(rc, "FETCH_BUDGET_S", 0)  # the deadline has passed before the first vote
     raw = rc.collect(FakeChambers())
     assert not any(k.startswith("vote/") for k in raw)
-    assert json.loads(raw[rc.LISTING])["missing"] == 11  # counted, for the next run
+    assert json.loads(raw[rc.LISTING])["missing"] == {"house": 8, "senate": 3}  # counted, for the next run
     assert "legislators/current" in raw

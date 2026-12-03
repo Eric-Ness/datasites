@@ -10,6 +10,7 @@ const ACCENT: Record<string, string> = {
   healthdata: "#c0577f",
   housingdata: "#6b7a1f",
   justicedata: "#4a5a8c",
+  pollutiondata: "#7a5230",
   satellitedata: "#2b6f8f",
   visualizedata: "#b5761f",
   waterdata: "#1f8a9a",
@@ -73,6 +74,8 @@ ${body}
 }
 
 export interface PageOptions {
+  /** False when no Turnstile secret is set: signups would be refused, so the page leaves the form out. */
+  signups: boolean;
   turnstileSiteKey: string;
   /** "?site=climatedata" in local development, "" in production. */
   query: string;
@@ -85,7 +88,7 @@ export function comingSoonPage(site: Site, opts: PageOptions): string {
     ? `<p class="notice${opts.notice.kind === "error" ? " error" : ""}" role="status">${escapeHtml(opts.notice.text)}</p>`
     : "";
   const form =
-    opts.notice?.kind === "ok"
+    opts.notice?.kind === "ok" || !opts.signups
       ? ""
       : `<form method="post" action="/signup${opts.query}">
   <label for="email">Get one email when it launches</label>
@@ -104,17 +107,21 @@ export function comingSoonPage(site: Site, opts: PageOptions): string {
 ${notice}
 ${form}`;
   // No integrity hash: Cloudflare updates api.js in place and says not to pin or self-host it.
-  const head = opts.notice?.kind === "ok" ? "" : `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
+  const head = form === "" ? "" : `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
   return layout(site, `${site.name} (${site.domain}): coming soon`, body, head);
 }
 
-export function privacyPage(site: Site, query: string): string {
+export function privacyPage(site: Site, query: string, signups: boolean): string {
+  const aboutSignups = signups
+    ? `<p>If you sign up for a launch email, we store your email address, which site you signed up on, and when. We use it to send one email when the site launches, and we never sell or share it.</p>
+<p>The signup form uses Cloudflare Turnstile to keep bots out. Turnstile checks your browser without tracking you across sites.</p>
+`
+    : "";
+  const removal = signups ? "<p>To have your address removed, email" : "<p>Questions? Email";
   const body = `<p class="eyebrow">${escapeHtml(site.domain)}</p>
 <h1>Privacy</h1>
-<p>If you sign up for a launch email, we store your email address, which site you signed up on, and when. We use it to send one email when the site launches, and we never sell or share it.</p>
-<p>The signup form uses Cloudflare Turnstile to keep bots out. Turnstile checks your browser without tracking you across sites.</p>
-<p>We don't use analytics cookies or advertising trackers on this page.</p>
-<p>To have your address removed, email <a href="mailto:hello@${escapeHtml(site.domain)}">hello@${escapeHtml(site.domain)}</a>.</p>
+${aboutSignups}<p>We don't use analytics cookies or advertising trackers on this page.</p>
+${removal} <a href="mailto:hello@${escapeHtml(site.domain)}">hello@${escapeHtml(site.domain)}</a>.</p>
 <p><a href="/${query}">Back</a></p>`;
   return layout(site, `Privacy: ${site.domain}`, body);
 }

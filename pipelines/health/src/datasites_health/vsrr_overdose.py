@@ -26,7 +26,7 @@ import polars as pl
 
 from datasites_core import geo
 
-SOCRATA = "https://data.cdc.gov/api/views"
+SOCRATA = "https://data.cdc.gov/api/v3/views"
 STATE_ID = "xkb8-kh2a"
 COUNTY_ID = "gb4e-yj24"
 MONTHS = {m: i for i, m in enumerate(
@@ -59,8 +59,17 @@ COUNTY_COLUMNS = [
 
 
 def csv_url(dataset_id: str) -> str:
-    """The whole table as CSV. data.cdc.gov answers it with an ETag and Last-Modified, so reruns cost a 304."""
-    return f"{SOCRATA}/{dataset_id}/rows.csv?accessType=DOWNLOAD"
+    """The whole table as CSV (Socrata's SODA3 export, with display column names and rounded numbers).
+
+    data.cdc.gov answers it with an ETag, so reruns cost a 304. The older api/views/<id>/rows.csv answers 410 since
+    2026-12-03.
+    """
+    return f"{SOCRATA}/{dataset_id}/export.csv"
+
+
+def date_url(dataset_id: str) -> str:
+    """One row of the table from SODA2, whose Last-Modified is when the data changed. The export's is when it was made."""
+    return f"https://data.cdc.gov/resource/{dataset_id}.csv?$limit=1"
 
 
 def read(body: bytes, columns: list[str], what: str) -> pl.DataFrame:

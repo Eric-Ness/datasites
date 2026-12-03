@@ -114,14 +114,44 @@ def test_end_to_end_publish(store):
     etag = 'W/"svv"'
 
     def fetcher(requested, if_etag, last_modified):
+        if requested in kv.DATE_URLS.values():
+            return Fetched(requested, 200, b"", None, "Fri, 28 Aug 2026 14:06:33 GMT")
         assert requested == kv.URL
         if if_etag == etag:
             return Fetched(requested, 304, None, etag, last_modified)
-        return Fetched(requested, 200, body("schoolvaxview_excerpt.csv"), etag, "Fri, 28 Aug 2026 14:06:33 GMT")
+        return Fetched(requested, 200, body("schoolvaxview_excerpt.csv"), etag, "Thu, 03 Dec 2026 12:44:48 GMT")  # when the export was made
 
     now = datetime(2026, 11, 12, 15, 0, tzinfo=timezone.utc)
     first = publish.run_dataset(contract, store, fetcher=fetcher, now=now)
     assert first.outcome == "published", first.report.as_dict()
     doc, _ = get_json(store, version_key("healthdata", "kindergarten-vaccination", first.version))
+    assert doc["source"]["source_updated_at"] == "2026-08-28T14:06:33Z"  # from DATE_URLS
     assert doc["source"]["id"] == "cdc-schoolvaxview" and doc["source"]["commercial_ok"] is True
     assert publish.run_dataset(contract, store, fetcher=fetcher, now=now.replace(day=13)).outcome == "unchanged"
+
+
+def test_a_table_without_a_date_stops_the_run(store):
+    def fetcher(requested, if_etag, last_modified):
+        dated = requested == kv.URL
+        return Fetched(requested, 200, body("schoolvaxview_excerpt.csv"), None, "Thu, 03 Dec 2026 12:44:48 GMT" if dated else None)
+
+    contract = lenient(load_contract("healthdata/kindergarten-vaccination"))
+    with pytest.raises(ValueError, match="no Last-Modified"):
+        publish.run_dataset(contract, store, fetcher=fetcher)
+    assert publish.load_state(store, contract)["consecutive_failures"] == 1
+
+
+def test_a_304_still_takes_the_new_date(store):
+    contract = lenient(load_contract("healthdata/kindergarten-vaccination"))
+    dates = iter(["Fri, 28 Aug 2026 14:06:33 GMT", "Tue, 01 Dec 2026 09:00:00 GMT"])
+
+    def fetcher(requested, if_etag, last_modified):
+        if requested != kv.URL:
+            return Fetched(requested, 200, b"", None, next(dates))
+        if if_etag:
+            return Fetched(requested, 304, None, if_etag, last_modified)
+        return Fetched(requested, 200, body("schoolvaxview_excerpt.csv"), "e", None)
+
+    assert publish.run_dataset(contract, store, fetcher=fetcher).outcome == "published"
+    assert publish.run_dataset(contract, store, fetcher=fetcher).outcome == "unchanged"
+    assert publish.load_state(store, contract)["source_updated_at"] == "2026-12-01T09:00:00Z"

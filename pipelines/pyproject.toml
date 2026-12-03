@@ -19,6 +19,7 @@ dependencies = [
   "datasites-health",
   "datasites-justice",
   "datasites-voting",
+  "datasites-pollution",
 ]
 
 [dependency-groups]
@@ -28,7 +29,7 @@ dev = ["pytest>=8", "ruff==0.14.11"]
 package = false
 
 [tool.uv.workspace]
-members = ["core", "climate", "water", "election", "carbon", "economic", "wildfire", "air", "satellite", "visualize", "housing", "health", "justice", "voting"]
+members = ["core", "climate", "water", "election", "carbon", "economic", "wildfire", "air", "satellite", "visualize", "housing", "health", "justice", "voting", "pollution"]
 
 [tool.uv.sources]
 datasites-core = { workspace = true }
@@ -45,6 +46,7 @@ datasites-housing = { workspace = true }
 datasites-health = { workspace = true }
 datasites-justice = { workspace = true }
 datasites-voting = { workspace = true }
+datasites-pollution = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

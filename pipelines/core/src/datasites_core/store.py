@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
@@ -110,6 +111,9 @@ class LocalStore:
         self._path(key).unlink(missing_ok=True)
 
 
+READ_RETRY_WAITS = (1.0, 4.0, 15.0)  # seconds before each new try at reading an object
+
+
 class R2Store:
     """Cloudflare R2 through its S3-compatible API. Conditional PutObject makes manifest flips atomic."""
 
@@ -127,15 +131,26 @@ class R2Store:
             aws_secret_access_key=secret_access_key,
             region_name="auto",
             # Only send checksums when an operation requires them; R2 rejects some of boto3's defaults.
-            config=Config(request_checksum_calculation="when_required", response_checksum_validation="when_required"),
+            # The pool fits the engine's 16 upload workers; boto3's default of 10 drops and reopens connections.
+            config=Config(max_pool_connections=32, request_checksum_calculation="when_required", response_checksum_validation="when_required"),
         )
 
     def get(self, key: str) -> tuple[bytes, str] | None:
-        try:
-            obj = self.client.get_object(Bucket=self.bucket, Key=key)
-        except self.client.exceptions.NoSuchKey:
-            return None
-        return obj["Body"].read(), obj["ETag"].strip('"')
+        from botocore.exceptions import IncompleteReadError, ReadTimeoutError, ResponseStreamingError
+
+        # boto3 retries a request until its headers arrive; a body that stalls or is cut off while it is read is not
+        # retried. One of roll-calls' ~13,000 reads did that on 2026-12-02 and failed the run.
+        for attempt in range(len(READ_RETRY_WAITS) + 1):
+            try:
+                obj = self.client.get_object(Bucket=self.bucket, Key=key)
+                return obj["Body"].read(), obj["ETag"].strip('"')
+            except self.client.exceptions.NoSuchKey:
+                return None
+            except (ReadTimeoutError, ResponseStreamingError, IncompleteReadError):
+                if attempt == len(READ_RETRY_WAITS):
+                    raise
+                time.sleep(READ_RETRY_WAITS[attempt])
+        raise AssertionError("unreachable")
 
     def exists(self, key: str) -> bool:
         from botocore.exceptions import ClientError

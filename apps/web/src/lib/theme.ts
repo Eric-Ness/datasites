@@ -12,6 +12,7 @@ export const ACCENT: Record<string, string> = {
   healthdata: "#c0577f",
   housingdata: "#6b7a1f",
   justicedata: "#4a5a8c",
+  pollutiondata: "#7a5230",
   satellitedata: "#2b6f8f",
   visualizedata: "#b5761f",
   waterdata: "#1f8a9a",

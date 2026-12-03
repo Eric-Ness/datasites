@@ -5,11 +5,13 @@ A pipeline module (named by the contract's `pipeline` field) provides how to get
     resources(ctx) -> dict[str, str]     the same, computed at run time (e.g. one URL per year), or
     collect(ctx) -> dict[str, bytes]     for paged APIs; ctx.get(url, params=...) retries and sets the UA
 optionally:
+    DATE_URLS: dict[str, str]            name -> URL whose Last-Modified dates that resource, when its own doesn't
     normalize(name, body) -> bytes       strips volatile bits (timestamps) before change detection
 and, by contract kind:
     series  transform(raw) -> DataFrame  columns: series, location, <schema>; optional location_name
     table   transform(raw) -> DataFrame  columns: <schema>
     files   build(raw) -> (dict[path, bytes], stats)   stats["rows"] is checked against checks.min_rows
+            (a value may also be outputs.Kept(entry): a file of the published version, carried over unread)
 """
 
 from __future__ import annotations
@@ -20,7 +22,9 @@ import inspect
 import io
 import os
 import subprocess
+import sys
 import threading
+import time
 import warnings
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -36,7 +40,7 @@ from . import __version__ as core_version
 from .contracts import Contract, site_contracts
 from .fetch import CollectContext, Fetcher, fetch, http_date_to_iso
 from .layout import blob_key, catalog_key, manifest_key, raw_key, state_key, version_key
-from .outputs import Output, build_table_outputs, content_type_for, coverage, iter_series_outputs
+from .outputs import Kept, Output, build_table_outputs, content_type_for, coverage, iter_series_outputs
 from .retention import load_candidates
 from .store import PreconditionFailed, Store, dumps, get_json, put_json
 from .validate import DataWarning, Report, validate_files, validate_series, validate_table
@@ -45,6 +49,7 @@ KEEP_PREVIOUS = 10
 SHARD_THRESHOLD = 2_000  # file maps larger than this are split into one blob per series
 LOCATIONS_INLINE_MAX = 500  # larger location maps go to their own blob
 UPLOAD_WORKERS = 16
+LIST_BLOBS_AFTER = 5_000  # files; fewer are checked one by one, 16 at a time, since the listing covers every dataset
 UPLOAD_BATCH = 64  # files in flight at once; bounds memory while uploading big versions
 
 
@@ -64,6 +69,23 @@ class RunResult:
             "blobs_written": self.blobs_written,
             "validation": self.report.as_dict() if self.report else None,
         }
+
+
+STEP_MIN_S = 5  # shorter steps aren't worth a log line
+
+
+class _Steps:
+    """Logs how long each slow step of a run took, so a slow run says which step it was."""
+
+    def __init__(self, ref: str):
+        self.ref = ref
+        self.since = time.monotonic()
+
+    def done(self, step: str) -> None:
+        now = time.monotonic()
+        if now - self.since >= STEP_MIN_S:
+            print(f"{self.ref}: {step} took {now - self.since:.0f}s", file=sys.stderr, flush=True)
+        self.since = now
 
 
 def sha256(data: bytes) -> str:
@@ -217,6 +239,7 @@ def _collect(
     fetcher: Fetcher,
     now: datetime,
     marked: frozenset[str] = frozenset(),
+    steps: _Steps | None = None,
 ):
     """Fetches every resource. Returns (bodies or None per resource, upstream state, normalized-content hash)."""
     normalize = getattr(module, "normalize", lambda _name, body: body)
@@ -226,6 +249,8 @@ def _collect(
     if hasattr(module, "collect"):
         ctx = CollectContext(contract, now, store)
         collected = module.collect(ctx)
+        if steps:
+            steps.done("collect")
         # Archived in parallel: a collect() can return thousands of files (roll-calls' vote XML), and one
         # existence check plus one upload each, in turn, took 17 minutes for 3,000 of them (2026-11-28).
         # Each distinct body once: files with the same bytes share a key, and two writers replacing one file at
@@ -233,6 +258,8 @@ def _collect(
         first = {sha256(body): name for name, body in reversed(collected.items())}
         with ThreadPoolExecutor(max_workers=UPLOAD_WORKERS) as pool:
             done = dict(zip(first, pool.map(lambda name: _archive(store, contract, name, f"{name}.bin", collected[name], marked), first.values())))
+        if steps:
+            steps.done(f"archiving {len(first)} raw files")
         for name, body in collected.items():
             archive = done[sha256(body)]
             bodies[name] = body
@@ -244,12 +271,14 @@ def _collect(
             }
     else:
         resources = module.resources(CollectContext(contract, now, store)) if hasattr(module, "resources") else module.RESOURCES
+        date_urls: dict[str, str] = getattr(module, "DATE_URLS", {})
         for name, url in resources.items():
+            dated = _source_date(fetcher, date_urls[name]) if name in date_urls else None
             prior = state["upstream"].get(name, {})
             got = fetcher(url, prior.get("etag"), prior.get("last_modified"))
             if got.not_modified and prior.get("norm_sha256") and prior.get("url") == url:
                 bodies[name] = None  # loaded (or refetched) only if a rebuild is needed
-                upstream[name] = prior
+                upstream[name] = {**prior, "last_modified": dated} if dated else prior
                 continue
             if got.body is None:
                 got = fetcher(url, None, None)
@@ -258,13 +287,21 @@ def _collect(
             upstream[name] = {
                 "url": url,
                 "etag": got.etag,
-                "last_modified": got.last_modified,
+                "last_modified": dated or got.last_modified,
                 **_archive(store, contract, name, url, got.body, marked),
                 "norm_sha256": sha256(normalize(name, got.body)),
                 "retrieved_at": iso(now),
             }
     content = sha256("\n".join(f"{n}:{upstream[n]['norm_sha256']}" for n in sorted(upstream)).encode())
     return bodies, upstream, content
+
+
+def _source_date(fetcher: Fetcher, url: str) -> str:
+    """The Last-Modified of a resource's DATE_URLS entry. Without one, stale data would look current, so it's an error."""
+    date = fetcher(url, None, None).last_modified
+    if not date or not http_date_to_iso(date):
+        raise ValueError(f"no Last-Modified from {url}")
+    return date
 
 
 def _materialize(bodies: dict[str, bytes | None], upstream: dict[str, Any], store: Store, fetcher: Fetcher) -> dict[str, bytes]:
@@ -299,9 +336,12 @@ class _Uploader:
         self._existing: set[str] | None = None
 
     def _known(self, seen: int) -> set[str] | None:
-        """Past 50 files, one listing of the blob namespace beats thousands of existence checks."""
-        if self._existing is None and seen > 50:
-            self._existing = {k.rsplit("/", 1)[-1] for k in self.store.list("blobs/sha256/") if k not in self.marked}
+        """Past LIST_BLOBS_AFTER files, one listing of the blob namespace beats that many existence checks."""
+        if self._existing is None and seen > LIST_BLOBS_AFTER:
+            started = time.monotonic()
+            keys = self.store.list("blobs/sha256/")
+            print(f"listed {len(keys)} blobs in {time.monotonic() - started:.0f}s", file=sys.stderr, flush=True)
+            self._existing = {k.rsplit("/", 1)[-1] for k in keys if k not in self.marked}
         return self._existing
 
     def _put(self, digest: str, out: Output, check_exists: bool) -> None:
@@ -311,6 +351,16 @@ class _Uploader:
         self.store.put(key, out.body, out.content_type)
         with self.lock:
             self.written += 1
+
+    def keep(self, path: str, entry: dict[str, Any]) -> dict[str, Any]:
+        """A file of the published version, carried over: only a blob marked for garbage collection is rewritten."""
+        key = blob_key(entry["blob"])
+        if key in self.marked:
+            found = self.store.get(key)
+            if found is None:
+                raise RuntimeError(f"{path}: the published blob {entry['blob']} is missing")
+            self.store.put(key, found[0], entry["type"])
+        return entry
 
     def upload(self, outputs: Iterable[tuple[str, Output]]) -> dict[str, dict[str, Any]]:
         """Uploads a stream of files in bounded batches, keeping only their entries afterwards, so memory
@@ -370,10 +420,12 @@ def run_dataset(
     state["last_attempt_at"] = iso(now)
     module = importlib.import_module(contract.pipeline)
     transform_version = pipeline_version(module)
+    steps = _Steps(contract.ref)
 
     try:
         marked = frozenset(load_candidates(store)["keys"])
-        bodies, upstream, content_hash = _collect(module, contract, store, state, fetcher, now, marked)
+        bodies, upstream, content_hash = _collect(module, contract, store, state, fetcher, now, marked, steps)
+        steps.done("fetching" if not hasattr(module, "collect") else "change check")
         fingerprint = sha256(f"{content_hash}:{contract.version}:{core_version}:{transform_version}".encode())
         manifest, manifest_etag = get_json(store, manifest_key(contract.site, contract.id))
         source_updated = max((u for u in (http_date_to_iso(x.get("last_modified")) for x in upstream.values()) if u), default=None)
@@ -406,10 +458,12 @@ def run_dataset(
         stats: dict[str, Any] = {}
         notes: list[str] = []  # DataWarnings a transform raised while repairing upstream slips
         outputs: Iterable[tuple[str, Output]]
+        kept: dict[str, dict[str, Any]] = {}  # files carried over from the published version
         if contract.kind == "files":
             takes_ctx = len(inspect.signature(module.build).parameters) >= 2
             built, stats = module.build(raw, CollectContext(contract, now, store)) if takes_ctx else module.build(raw)
-            outputs = [(path, Output(body, content_type_for(path), 0)) for path, body in built.items()]
+            kept = {path: body.entry for path, body in built.items() if isinstance(body, Kept)}
+            outputs = [(path, Output(body, content_type_for(path), 0)) for path, body in built.items() if path not in kept]
         else:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always", DataWarning)
@@ -432,7 +486,9 @@ def run_dataset(
                 outputs = build_table_outputs(contract, frame).items()
             table = frame
 
-        files = uploader.upload(outputs)
+        steps.done("building")
+        files = {**{path: uploader.keep(path, entry) for path, entry in kept.items()}, **uploader.upload(outputs)}
+        steps.done(f"uploading {uploader.written} of {len(files)} files")
         tree = tree_hash({path: f["blob"] for path, f in files.items()})
         vid = f"{now.strftime('%Y-%m-%d')}.{tree[:10]}"
 
@@ -529,6 +585,7 @@ def run_dataset(
 
         write_manifest(store, contract, advance(manifest, contract, vid, now), manifest_etag)
         rebuild_catalog(store, contract.site)
+        steps.done("validating and publishing")
         return succeed("published", vid, report, uploader.written)
 
     except Exception as err:

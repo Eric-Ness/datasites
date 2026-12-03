@@ -1,0 +1,59 @@
+id: toxic-releases
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: Toxic chemical releases by county (EPA Toxics Release Inventory)
+description: >-
+  Toxic chemicals that industrial facilities reported releasing in every US county and state and the nation, each
+  year since 1987: pounds released to the air, to water, underground and to land on site, and sent off site for
+  disposal, with the number of facilities and reports. Counted for all chemicals and for carcinogens, hazardous air
+  pollutants, persistent bioaccumulative toxics and PFAS.
+pipeline: datasites_pollution.tri
+check_every: P7D                 # one page and one 1-byte request per year when nothing changed
+cadence: P1Y
+sla: P24M                        # year Y's final files come out about October of Y+1
+source:
+  id: epa-tri-basic-plus
+  name: US EPA, Toxics Release Inventory Basic Plus data files
+  publisher: US Environmental Protection Agency
+  url: https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of a US federal agency (17 USC 105)
+  attribution: >-
+    US Environmental Protection Agency, Toxics Release Inventory (TRI) Program, Basic Plus data files. Aggregated
+    by pollutiondata.dev.
+key: [year, location, chemicals]
+partition: year
+# Derived from the facilities' reports (see pipelines/pollution/src/datasites_pollution/tri.py). Read with care:
+# - Reported by facilities above the reporting thresholds, often estimates; not every source of pollution.
+# - Totals across years are not comparable without care: chemicals were added (1995, 2000, PFAS from 2020) and
+#   industries too (federal facilities 1994, mining and power plants 1998).
+# - The chemical groups are EPA's current lists applied to every year, and they overlap: don't add them up.
+# - Off-site disposal can be counted again by the receiving facility if it reports to TRI too, so national totals
+#   differ slightly from EPA's, which take that out.
+# - Water includes a report's first nine receiving streams; EPA's own file totals stop at six. A few reports with more
+#   streams, and 36 reports of 1987-1995, are short of EPA's Basic Data Files (at most 0.06% of a national total).
+# - EPA revises past years; each refresh of a year replaces its rows, and source_modified says which refresh.
+# - A release is an amount of a chemical, not a measure of exposure or risk.
+schema:
+  - { name: year, type: year, description: Reporting year }
+  - { name: location, type: str, description: "us-county-<5-digit FIPS>, us-<state>, or usa. Connecticut uses its former counties" }
+  - { name: chemicals, type: str, description: "all, carcinogen, hazardous-air-pollutant, pbt (persistent bioaccumulative toxics and dioxins) or pfas" }
+  - { name: facilities, type: int, unit: facilities, description: Facilities with at least one report }
+  - { name: reports, type: int, unit: reports, description: "Reports, one per facility and chemical (Form R and Form A)" }
+  - { name: form_a_reports, type: int, unit: reports, description: "Form A reports: below the reporting amount, so they give no pounds" }
+  - { name: air, type: float, unit: pounds, description: "Released to the air (fugitive and stack)" }
+  - { name: water, type: float, unit: pounds, description: Discharged to streams and other surface water }
+  - { name: underground, type: float, unit: pounds, description: Injected underground on site }
+  - { name: land, type: float, unit: pounds, description: "Put on land on site (landfills, impoundments, land treatment, other disposal)" }
+  - { name: on_site, type: float, unit: pounds, description: "Air, water, underground and land together" }
+  - { name: off_site, type: float, unit: pounds, description: Sent off site for disposal or other release }
+  - { name: total, type: float, unit: pounds, description: On-site releases plus off-site disposal }
+  - { name: source_url, type: str, description: The EPA file the row was counted from }
+  - { name: source_modified, type: str, description: "The EPA file's Last-Modified time when it was counted (unchanged means the row is reused)" }
+checks:
+  min_rows: 250000
+  rows_min_ratio: 0.98
+  ranges:
+    total: [0, 100000000000]
+    facilities: [1, 100000]
+  newest_not_older: true

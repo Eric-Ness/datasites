@@ -113,6 +113,7 @@ Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`. 
 | `datasites-ingest-health` | `13 12 * * 1,4` | 6 hours | `gh secret set HC_INGEST_HEALTH --env production` |
 | `datasites-ingest-housing` | `29 10 * * 3` | 6 hours | `gh secret set HC_INGEST_HOUSING --env production` |
 | `datasites-ingest-justice` | `17 3 * * 2` | 6 hours | `gh secret set HC_INGEST_JUSTICE --env production` |
+| `datasites-ingest-pollution` | `37 4 * * 6` | 6 hours | `gh secret set HC_INGEST_POLLUTION --env production` |
 | `datasites-ingest-satellite` | `19 3 * * *` | 3 hours | `gh secret set HC_INGEST_SATELLITE --env production` |
 | `datasites-ingest-visualize` | `53 5 * * 4` | 6 hours | `gh secret set HC_INGEST_VISUALIZE --env production` |
 | `datasites-ingest-water` | `41 11 * * *` | 3 hours | `gh secret set HC_INGEST_WATER --env production` |
@@ -174,7 +175,7 @@ Each site launches straight to its real website: the static site on the apex dom
 
 When every site is launched, `pnpm verify:live` (no `--sites`) also checks the votingdata.net redirect.
 
-The coming-soon Worker (`apps/coming-soon`) is not deployed by the workflow. To put a placeholder with signups on a domain that isn't ready, deploy it by hand with only that domain in its routes. It needs a Turnstile widget (section 2, step 5) and `pnpm --filter @datasites/coming-soon exec wrangler secret put TURNSTILE_SECRET_KEY`.
+The coming-soon Worker (`apps/coming-soon`) is not deployed by the workflow. To put a placeholder with signups on a domain that isn't ready, deploy it by hand with only that domain in its routes. Its signup form shows only once it has a Turnstile widget (section 2, step 5) and `pnpm --filter @datasites/coming-soon exec wrangler secret put TURNSTILE_SECRET_KEY`.
 
 ---
 

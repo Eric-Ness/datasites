@@ -1,0 +1,10 @@
+id: pollutiondata
+domain: pollutiondata.dev
+name: Pollution Data
+tagline: Toxic releases reported by industry in every US county since 1987, from the EPA.
+description: >-
+  Toxic chemicals that industrial facilities report releasing to the air,
+  water and land in every US county each year since 1987, from the EPA's
+  Toxics Release Inventory.
+status: live
+phase: 7
