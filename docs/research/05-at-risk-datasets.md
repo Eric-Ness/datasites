@@ -9,7 +9,7 @@ and the per-file sizes are in [at-risk/inventory.json](at-risk/inventory.json).
 file matches its recorded SHA-256 and size [V]. The Water Quality Portal is still downloading. Six are also in the production R2 archive:
 ECHO, EJI, SVI, food security, billion-dollar disasters and the Future Risk Index [V, from the workflow logs; the copies were not read
 back]. The R2 ECHO snapshot was fetched separately from the one on D: and the two were not compared. Holding a file is not publishing it:
-only billion-dollar disasters has a contract and pipeline so far. The reports' other claims date from 2 December. Licence statements
+only TRI (toxic releases, pollutiondata.dev) and billion-dollar disasters (climatedata.dev) have a contract and pipeline so far. The reports' other claims date from 2 December. Licence statements
 marked [U] still need the publisher's terms read before `commercial_ok` is set.
 
 ## Held
