@@ -49,7 +49,9 @@ KEEP_PREVIOUS = 10
 SHARD_THRESHOLD = 2_000  # file maps larger than this are split into one blob per series
 LOCATIONS_INLINE_MAX = 500  # larger location maps go to their own blob
 UPLOAD_WORKERS = 16
-LIST_BLOBS_AFTER = 5_000  # files; fewer are checked one by one, 16 at a time, since the listing covers every dataset
+# Files; fewer are checked one by one, 16 at a time (about 140 a second). The listing covers every dataset: 316-450 s
+# for a million blobs on 2026-12-03, what some 45,000 checks take, and it grows with the bucket.
+LIST_BLOBS_AFTER = 30_000
 UPLOAD_BATCH = 64  # files in flight at once; bounds memory while uploading big versions
 
 

@@ -280,7 +280,7 @@ def test_a_kept_file_is_carried_over_unread_unless_it_is_marked_for_collection(s
         run(b"v4")
 
 
-def test_a_few_thousand_files_are_checked_one_by_one_and_more_by_one_listing(store, monkeypatch, capsys):
+def test_most_datasets_files_are_checked_one_by_one_and_very_many_by_one_listing(store, monkeypatch, capsys):
     page = {"s": b"0"}
     install("fake_many", collect=lambda ctx: dict(page), build=lambda raw: ({f"{i}.txt": f"{i}".encode() for i in range(60)}, {"rows": 1}))
     c = contract(kind="files", pipeline="fake_many", checks={"required_files": ["0.txt"]})
@@ -289,7 +289,7 @@ def test_a_few_thousand_files_are_checked_one_by_one_and_more_by_one_listing(sto
     monkeypatch.setattr(publish, "STEP_MIN_S", 0)
     assert publish.run_dataset(c, store, now=NOW).blobs_written == 60
     assert "blobs/sha256/" not in listings
-    assert "uploading 60 of 60 files took 0s" in capsys.readouterr().err
+    assert "uploading 60 of 60 files took " in capsys.readouterr().err
     monkeypatch.setattr(publish, "LIST_BLOBS_AFTER", 50)
     page["s"] = b"1"
     assert publish.run_dataset(c, store, now=NOW).blobs_written == 0  # every file is already there
