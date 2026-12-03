@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import mimetypes
+import shutil
 import sys
 import tempfile
 import time
@@ -166,8 +167,9 @@ def fetch(store: Store, dataset: str, client: httpx.Client, *, sleep=time.sleep,
                     outcome = "new" if put_row(store, dataset, row, path) else "same"
                     add_rows(store, dataset, [row])
                     path.unlink()
-            except (acq.Refused, httpx.HTTPError, ValueError, RuntimeError) as err:
+            except Exception as err:  # whatever broke one file (source, ZIP, disk or R2), the others are still worth archiving
                 outcome = "failed"
+                shutil.rmtree(folder, ignore_errors=True)  # its bytes would use up the disk
                 if isinstance(err, acq.Refused):
                     refused.add(host)
                 print(f"{source.url}: {type(err).__name__}: {err}", file=sys.stderr, flush=True)

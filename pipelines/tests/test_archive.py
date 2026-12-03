@@ -5,6 +5,7 @@ import zipfile
 
 import httpx
 import pytest
+from boto3.exceptions import S3UploadFailedError
 
 from datasites_core import acquire as acq
 from datasites_core import archive as ar
@@ -119,6 +120,26 @@ def test_fetch_refuses_a_broken_zip_and_reports_failure(store, monkeypatch):
     with serve(files) as client:
         assert ar.fetch(store, "d", client, sleep=lambda s: None) == {"failed": 1}
     assert store.list("archive/") == []
+
+
+@pytest.mark.parametrize("error", [S3UploadFailedError("R2 said no"), OSError(28, "No space left on device")])
+def test_one_failed_upload_does_not_stop_the_other_files(store, monkeypatch, error):
+    files, real, left = {"a.csv": b"1", "b.csv": b"2"}, store.put_file, []
+    monkeypatch.setitem(acq.DATASETS, "d", lambda client: [acq.Source(URL + n, n) for n in files])
+
+    def put_file(key, path, *rest):
+        if key.endswith("/a.csv"):
+            raise error
+        left.extend(path.parents[1].rglob("a.csv"))
+        return real(key, path, *rest)
+
+    store.put_file = put_file
+    with serve(files) as client:
+        assert ar.fetch(store, "d", client, sleep=lambda s: None) == {"failed": 1, "new": 1}
+        assert left == []  # the failed file's bytes are gone before the next download
+        assert [r["name"] for r in ar.load_ledger(store, "d")] == ["b.csv"]
+        store.put_file = real
+        assert ar.fetch(store, "d", client, sleep=lambda s: None) == {"new": 1, "unchanged": 1}
 
 
 def test_a_racing_ledger_write_keeps_both_rows(store):
