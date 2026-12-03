@@ -62,8 +62,28 @@
      "text": "EPA removed it on 2025-02-05.",
      "label": "unconfirmed",
      "basis": "docs/research/03, secondary sources"
+    },
+    {
+     "text": "13 files (24,755,306,787 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "All 10 yearly ZIPs (9 from the Internet Archive, 2019 from Zenodo) and the technical document match Zenodo's MD5s.",
+     "label": "verified",
+     "basis": "ledger MD5 against the Zenodo record, 2026-12-03"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 13,
+    "bytes": 24755306787,
+    "urls": 12,
+    "ledger_rows": 13,
+    "first_retrieved": "2026-12-02T15:59:59Z",
+    "last_retrieved": "2026-12-03T15:34:02Z",
+    "verified": "2026-12-03"
+   }
   },
   {
    "id": "eji",
@@ -124,8 +144,37 @@
      "text": "It was removed in early 2025 and restored by court order.",
      "label": "unconfirmed",
      "basis": "secondary sources"
+    },
+    {
+     "text": "10 files (262,730,750 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "10 files were stored in the production R2 archive.",
+     "label": "verified",
+     "basis": "log of archive-echo run 47203158723; the stored copies were not read back"
+    },
+    {
+     "text": "CDC's 2024 geodatabase and Zenodo's copy are the same file.",
+     "label": "verified",
+     "basis": "same SHA-256, 2026-12-03"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 10,
+    "bytes": 262730750,
+    "urls": 11,
+    "ledger_rows": 11,
+    "first_retrieved": "2026-12-02T19:21:45Z",
+    "last_retrieved": "2026-12-02T20:26:01Z",
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 10,
+     "workflow_run": 47203158723
+    }
+   }
   },
   {
    "id": "tri",
@@ -447,8 +496,23 @@
      "text": "No reporting year 2025 dataset has been released.",
      "label": "unconfirmed",
      "basis": "absence from EPA pages read; absence is not proof"
+    },
+    {
+     "text": "77 files (4,759,623,507 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 77,
+    "bytes": 4759623507,
+    "urls": 77,
+    "ledger_rows": 115,
+    "first_retrieved": "2026-12-02T17:00:25Z",
+    "last_retrieved": "2026-12-02T22:15:33Z",
+    "verified": "2026-12-03"
+   }
   },
   {
    "id": "echo",
@@ -475,308 +539,440 @@
      "url": "https://echo.epa.gov/files/echodownloads/ALL_CSO_downloads.zip",
      "status": 200,
      "bytes": 307950,
-     "last_modified": "Sat, 28 Nov 2026 15:47:03 GMT"
+     "last_modified": "Sat, 28 Nov 2026 15:47:03 GMT",
+     "sha256": "8eb75093bec46552051767ba71a793d638476376f3788e02e0e75815ef18fd71",
+     "members": 1,
+     "records": 9664
     },
     {
      "file": "ICIS-AIR_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/ICIS-AIR_downloads.zip",
      "status": 200,
      "bytes": 70079145,
-     "last_modified": "Sun, 29 Nov 2026 06:06:41 GMT"
+     "last_modified": "Sun, 29 Nov 2026 06:06:41 GMT",
+     "sha256": "95f208bbaf10884c6b90257ed4182f4264834a581fb14f192703adb8c5e1fadc",
+     "members": 10,
+     "records": 7541693
     },
     {
      "file": "POLL_RPT_COMBINED_EMISSIONS.zip",
      "url": "https://echo.epa.gov/files/echodownloads/POLL_RPT_COMBINED_EMISSIONS.zip",
      "status": 200,
      "bytes": 196937624,
-     "last_modified": "Sun, 29 Nov 2026 05:35:46 GMT"
+     "last_modified": "Sun, 29 Nov 2026 05:35:46 GMT",
+     "sha256": "324bd9b386dc716ce99fc63dd7fa1e1f2e619ffbf1f26317e9e95f98d2a5aed8",
+     "members": 1,
+     "records": 12963387
     },
     {
      "file": "SDWA_latest_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/SDWA_latest_downloads.zip",
      "status": 200,
      "bytes": 558010511,
-     "last_modified": "Wed, 14 Oct 2026 01:15:30 GMT"
+     "last_modified": "Wed, 14 Oct 2026 01:15:30 GMT",
+     "sha256": "4d92d5f46b423742d5fd608257dc63ef666a832d9211199c28434cd8f41dccb0",
+     "members": 11,
+     "records": 22834127
     },
     {
      "file": "SDWA_system_search_download.zip",
      "url": "https://echo.epa.gov/files/echodownloads/SDWA_system_search_download.zip",
      "status": 200,
      "bytes": 34972222,
-     "last_modified": "Fri, 23 Oct 2026 13:49:31 GMT"
+     "last_modified": "Fri, 23 Oct 2026 13:49:31 GMT",
+     "sha256": "cad153417ac7f22726bd4b5ebe1cb4aca6088b45910a0b343324fc82cf78ce21",
+     "members": 1,
+     "records": 434757
     },
     {
      "file": "afs_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/afs_downloads.zip",
      "status": 200,
      "bytes": 124242285,
-     "last_modified": "Wed, 22 May 2019 16:59:10 GMT"
+     "last_modified": "Wed, 22 May 2019 16:59:10 GMT",
+     "sha256": "f0f05730b11991437aa9bc236a614422b59450aaf1bcdfd97c486ce697549c00",
+     "members": 5,
+     "records": 14192682
     },
     {
      "file": "aim_triggering_events_dl.zip",
      "url": "https://echo.epa.gov/files/echodownloads/aim_triggering_events_dl.zip",
      "status": 200,
      "bytes": 73310,
-     "last_modified": "Sun, 29 Nov 2026 07:07:43 GMT"
+     "last_modified": "Sun, 29 Nov 2026 07:07:43 GMT",
+     "sha256": "790315f6e39a1797a0fd2b3e1da9225b7962f3055351a7ae6c0069b3fe40b75b",
+     "members": 1,
+     "records": 5375
     },
     {
      "file": "all_sewer_overflow_and_collection_systems_tables.zip",
      "url": "https://echo.epa.gov/files/echodownloads/all_sewer_overflow_and_collection_systems_tables.zip",
      "status": 200,
      "bytes": 1607788,
-     "last_modified": "Wed, 02 Dec 2026 12:20:13 GMT"
+     "last_modified": "Wed, 02 Dec 2026 12:20:13 GMT",
+     "sha256": "5ea92dfb2534d135f834b14bafbbf5ba09d91ff4daf28aa860fe4b3617bce6a9",
+     "members": 11,
+     "records": 56815
     },
     {
      "file": "biosolids_annual_report.zip",
      "url": "https://echo.epa.gov/files/echodownloads/biosolids_annual_report.zip",
      "status": 200,
      "bytes": 11687546,
-     "last_modified": "Sun, 29 Nov 2026 11:29:14 GMT"
+     "last_modified": "Sun, 29 Nov 2026 11:29:14 GMT",
+     "sha256": "3cc30007f7652e8038458912444ca62d7efdb4dd9988cc210aeccce6220a0f0c",
+     "members": 37,
+     "records": 1706151
     },
     {
      "file": "case_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/case_downloads.zip",
      "status": 200,
      "bytes": 81325112,
-     "last_modified": "Sat, 28 Nov 2026 17:44:10 GMT"
+     "last_modified": "Sat, 28 Nov 2026 17:44:10 GMT",
+     "sha256": "1b7aac20238e07829e75e1f83e041edf9bb3446b75e6072907243e16a4a14dae",
+     "members": 22,
+     "records": 3349039
     },
     {
      "file": "current_sewer_overflow_and_collection_systems_tables.zip",
      "url": "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip",
      "status": 200,
      "bytes": 1177480,
-     "last_modified": "Wed, 02 Dec 2026 12:17:28 GMT"
+     "last_modified": "Wed, 02 Dec 2026 12:17:28 GMT",
+     "sha256": "4c31aa23f4a4af5490e4293e15cb1759077c147205f600bf2d976f7cfa1493b2",
+     "members": 10,
+     "records": 41113
     },
     {
      "file": "echo_demographics.zip",
      "url": "https://echo.epa.gov/files/echodownloads/echo_demographics.zip",
      "status": 200,
      "bytes": 594309065,
-     "last_modified": "Mon, 12 May 2025 19:57:22 GMT"
+     "last_modified": "Mon, 12 May 2025 19:57:22 GMT",
+     "sha256": "dedd4e4c433bbae2272b9185eef0b49d7023bf4cfc16044397d842737259bcfb",
+     "members": 1,
+     "records": 6783459
     },
     {
      "file": "echo_exporter.zip",
      "url": "https://echo.epa.gov/files/echodownloads/echo_exporter.zip",
      "status": 200,
      "bytes": 448423429,
-     "last_modified": "Sun, 29 Nov 2026 05:54:48 GMT"
+     "last_modified": "Sun, 29 Nov 2026 05:54:48 GMT",
+     "sha256": "2f5caed74c958214afc860b6f384472c4174a55e4390557dd2dc0cbc0430f2d3",
+     "members": 1,
+     "records": 3242844
     },
     {
      "file": "facility_tribal_spatial.zip",
      "url": "https://echo.epa.gov/files/echodownloads/facility_tribal_spatial.zip",
      "status": 200,
      "bytes": 115363331,
-     "last_modified": "Sun, 29 Nov 2026 05:59:22 GMT"
+     "last_modified": "Sun, 29 Nov 2026 05:59:22 GMT",
+     "sha256": "123c790bb8dd80539f3b86bb102dc2598e7509914bddcd59a691e0686808a65f",
+     "members": 1,
+     "records": 2564157
     },
     {
      "file": "frs_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/frs_downloads.zip",
      "status": 200,
      "bytes": 375711220,
-     "last_modified": "Sat, 28 Nov 2026 21:56:30 GMT"
+     "last_modified": "Sat, 28 Nov 2026 21:56:30 GMT",
+     "sha256": "8d92a808cc5cb90a6d10210198f397d5b4ef80939d3201f32601731fa87b1c42",
+     "members": 4,
+     "records": 11250082
     },
     {
      "file": "npdes_attains_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_attains_downloads.zip",
      "status": 200,
      "bytes": 109435603,
-     "last_modified": "Sun, 29 Nov 2026 00:44:26 GMT"
+     "last_modified": "Sun, 29 Nov 2026 00:44:26 GMT",
+     "sha256": "81ce6d976d37313f27f2c9496416dcb54ac2b799bbb50092980a395ec22be44a",
+     "members": 3,
+     "records": 2172052
     },
     {
      "file": "npdes_biosolids_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_biosolids_downloads.zip",
      "status": 200,
      "bytes": 811262,
-     "last_modified": "Sun, 29 Nov 2026 07:07:45 GMT"
+     "last_modified": "Sun, 29 Nov 2026 07:07:45 GMT",
+     "sha256": "9ed05f33fbc2defbae896614f2d66c042cf491242aff64306cfb32d3a928861b",
+     "members": 5,
+     "records": 16160
     },
     {
      "file": "npdes_dmrs_fy2009.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2009.zip",
      "status": 200,
      "bytes": 251661328,
-     "last_modified": "Tue, 10 Nov 2026 15:43:53 GMT"
+     "last_modified": "Tue, 10 Nov 2026 15:43:53 GMT",
+     "sha256": "5c4cc3c8fba9c7657d308b67a286a84440cb6c76a38c6b5c477e87dd386ebb9e",
+     "members": 1,
+     "records": 11072468
     },
     {
      "file": "npdes_dmrs_fy2010.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2010.zip",
      "status": 200,
      "bytes": 264299403,
-     "last_modified": "Wed, 18 Nov 2026 07:13:52 GMT"
+     "last_modified": "Wed, 18 Nov 2026 07:13:52 GMT",
+     "sha256": "bbf6ca8d1ab3903b8fee93cfeef7a3622b0fe0e97662d0411826c2f117c0d526",
+     "members": 1,
+     "records": 11554678
     },
     {
      "file": "npdes_dmrs_fy2011.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2011.zip",
      "status": 200,
      "bytes": 281605242,
-     "last_modified": "Thu, 12 Nov 2026 07:10:20 GMT"
+     "last_modified": "Thu, 12 Nov 2026 07:10:20 GMT",
+     "sha256": "57031cafd5f849e8b03a73966f81178bb373c733141dca54c4f1ecbe6588422e",
+     "members": 1,
+     "records": 12024541
     },
     {
      "file": "npdes_dmrs_fy2012.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2012.zip",
      "status": 200,
      "bytes": 298467619,
-     "last_modified": "Thu, 12 Nov 2026 09:11:55 GMT"
+     "last_modified": "Thu, 12 Nov 2026 09:11:55 GMT",
+     "sha256": "4bfdb4a50d54e55dae356c9d982c3bed09c5ef299331a7c427802229d16dc813",
+     "members": 1,
+     "records": 12601269
     },
     {
      "file": "npdes_dmrs_fy2013.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2013.zip",
      "status": 200,
      "bytes": 322161532,
-     "last_modified": "Thu, 12 Nov 2026 12:11:22 GMT"
+     "last_modified": "Thu, 12 Nov 2026 12:11:22 GMT",
+     "sha256": "381ce7b204d57c3094dca20ccccdcce2ce364219ca39c648815d803ca76e4c7c",
+     "members": 1,
+     "records": 13671858
     },
     {
      "file": "npdes_dmrs_fy2014.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2014.zip",
      "status": 200,
      "bytes": 378975543,
-     "last_modified": "Tue, 17 Nov 2026 07:31:09 GMT"
+     "last_modified": "Tue, 17 Nov 2026 07:31:09 GMT",
+     "sha256": "63169f0c22d2c01fa71e3cf3e2e735f406aea0aa1217f5936404bd423bde7764",
+     "members": 1,
+     "records": 16387566
     },
     {
      "file": "npdes_dmrs_fy2015.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2015.zip",
      "status": 200,
      "bytes": 401739263,
-     "last_modified": "Thu, 19 Nov 2026 11:23:20 GMT"
+     "last_modified": "Thu, 19 Nov 2026 11:23:20 GMT",
+     "sha256": "27ba3e268e3e32276a62b7c86422c49c3ff401104f7b46e827e80e7d7613a488",
+     "members": 1,
+     "records": 17592258
     },
     {
      "file": "npdes_dmrs_fy2016.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2016.zip",
      "status": 200,
      "bytes": 464544664,
-     "last_modified": "Thu, 12 Nov 2026 14:34:43 GMT"
+     "last_modified": "Thu, 12 Nov 2026 14:34:43 GMT",
+     "sha256": "a120adfbde5874aaf34486f79041ebbd4a81e5e441e8f0973c30668f913d5cc4",
+     "members": 1,
+     "records": 20383019
     },
     {
      "file": "npdes_dmrs_fy2017.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2017.zip",
      "status": 200,
      "bytes": 520492339,
-     "last_modified": "Wed, 11 Nov 2026 07:51:53 GMT"
+     "last_modified": "Wed, 11 Nov 2026 07:51:53 GMT",
+     "sha256": "0695433c6510eab88b0f1b33ca51f29b3625191b62fd3befc111119de2f418a5",
+     "members": 1,
+     "records": 22841732
     },
     {
      "file": "npdes_dmrs_fy2018.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2018.zip",
      "status": 200,
      "bytes": 538333828,
-     "last_modified": "Thu, 05 Nov 2026 11:41:01 GMT"
+     "last_modified": "Thu, 05 Nov 2026 11:41:01 GMT",
+     "sha256": "74eda3d26186d98156699035128956d1c581a1366d18afbe95800de4b947e479",
+     "members": 1,
+     "records": 23781402
     },
     {
      "file": "npdes_dmrs_fy2019.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2019.zip",
      "status": 200,
      "bytes": 588758723,
-     "last_modified": "Thu, 26 Nov 2026 11:55:16 GMT"
+     "last_modified": "Thu, 26 Nov 2026 11:55:16 GMT",
+     "sha256": "3a7b3b140e49ed93acd773f2fea1a05f8edf94c266985350d48c55416b6e62cd",
+     "members": 1,
+     "records": 24423818
     },
     {
      "file": "npdes_dmrs_fy2020.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2020.zip",
      "status": 200,
      "bytes": 600432457,
-     "last_modified": "Fri, 27 Nov 2026 07:59:30 GMT"
+     "last_modified": "Fri, 27 Nov 2026 07:59:30 GMT",
+     "sha256": "435e2857f9906f0427a6fb84b331f141e84a26afcaaf22a24737e1ba03eed1c0",
+     "members": 1,
+     "records": 24977390
     },
     {
      "file": "npdes_dmrs_fy2021.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2021.zip",
      "status": 200,
      "bytes": 603831619,
-     "last_modified": "Fri, 27 Nov 2026 11:01:25 GMT"
+     "last_modified": "Fri, 27 Nov 2026 11:01:25 GMT",
+     "sha256": "820fb88c7b211ce343ac016fccd237cfba76124cba044c252d7ca90cfe068a9f",
+     "members": 1,
+     "records": 25348233
     },
     {
      "file": "npdes_dmrs_fy2022.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2022.zip",
      "status": 200,
      "bytes": 608602362,
-     "last_modified": "Thu, 26 Nov 2026 08:04:12 GMT"
+     "last_modified": "Thu, 26 Nov 2026 08:04:12 GMT",
+     "sha256": "84fc0be9ba6a7bc2195eb5f3dbea0b3dc37fb1209f57e17c12c1ccfa9c819de3",
+     "members": 1,
+     "records": 25691809
     },
     {
      "file": "npdes_dmrs_fy2023.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2023.zip",
      "status": 200,
      "bytes": 628176726,
-     "last_modified": "Sun, 29 Nov 2026 10:06:35 GMT"
+     "last_modified": "Sun, 29 Nov 2026 10:06:35 GMT",
+     "sha256": "f1f494393e0edd750b9da66d5baa1034215841c65d800c84d2aefb9869f8993b",
+     "members": 1,
+     "records": 26285191
     },
     {
      "file": "npdes_dmrs_fy2024.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2024.zip",
      "status": 200,
      "bytes": 645311748,
-     "last_modified": "Sun, 29 Nov 2026 07:46:59 GMT"
+     "last_modified": "Sun, 29 Nov 2026 07:46:59 GMT",
+     "sha256": "c6ff0b9d8ade977f5ca5980cd58186049094984fff3ea3182a3da8f060a024ad",
+     "members": 1,
+     "records": 27016220
     },
     {
      "file": "npdes_dmrs_fy2025.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2025.zip",
      "status": 200,
      "bytes": 644805542,
-     "last_modified": "Sun, 29 Nov 2026 05:17:17 GMT"
+     "last_modified": "Sun, 29 Nov 2026 05:17:17 GMT",
+     "sha256": "f01056b2c2e9a32ad5a9ff947730a943ccbb87394608a953a70625933435b3d1",
+     "members": 1,
+     "records": 27010083
     },
     {
      "file": "npdes_dmrs_fy2026.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_fy2026.zip",
      "status": 200,
      "bytes": 631734308,
-     "last_modified": "Sun, 29 Nov 2026 03:02:31 GMT"
+     "last_modified": "Sun, 29 Nov 2026 03:02:31 GMT",
+     "sha256": "edea875c13e2bd6ea4ca9a92b98c73a72a7c1840ef0107bb6da02066f5465278",
+     "members": 1,
+     "records": 26319826
     },
     {
      "file": "npdes_dmrs_prefy2009.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_dmrs_prefy2009.zip",
      "status": 200,
      "bytes": 1382610922,
-     "last_modified": "Wed, 11 Nov 2026 08:33:58 GMT"
+     "last_modified": "Wed, 11 Nov 2026 08:33:58 GMT",
+     "sha256": "5c09fa966f3bdbd08123aad255dcf208482c8b99542a7de6cac68fd5d82b501d",
+     "members": 1,
+     "records": 66941755
     },
     {
      "file": "npdes_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip",
      "status": 200,
      "bytes": 360517695,
-     "last_modified": "Sun, 29 Nov 2026 09:42:14 GMT"
+     "last_modified": "Sun, 29 Nov 2026 09:42:14 GMT",
+     "sha256": "6d74d96ae82588aaf77ade357bc0423fcb00fc79e69d133cc527a1eb45335bed",
+     "members": 15,
+     "records": 23799099
     },
     {
      "file": "npdes_eff_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_eff_downloads.zip",
      "status": 200,
      "bytes": 3017922274,
-     "last_modified": "Sun, 29 Nov 2026 11:58:24 GMT"
+     "last_modified": "Sun, 29 Nov 2026 11:58:24 GMT",
+     "sha256": "b110d753ebbcb07cd431240167d14a7293deb45de0b64e776d0a440ef96bf48b",
+     "members": 1,
+     "records": 49009491
     },
     {
      "file": "npdes_limits.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_limits.zip",
      "status": 200,
      "bytes": 539565700,
-     "last_modified": "Sun, 29 Nov 2026 06:04:27 GMT"
+     "last_modified": "Sun, 29 Nov 2026 06:04:27 GMT",
+     "sha256": "53bcf6ddb803cc4fcd9752b3077db5b526bba3aa3773f3a3649c47432bdca3fb",
+     "members": 1,
+     "records": 17019320
     },
     {
      "file": "npdes_master_general_permits.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_master_general_permits.zip",
      "status": 200,
      "bytes": 106946,
-     "last_modified": "Sat, 28 Nov 2026 15:46:39 GMT"
+     "last_modified": "Sat, 28 Nov 2026 15:46:39 GMT",
+     "sha256": "b22c8d6fd0918180488bbb627f0762c9321f76d36a17779b5863600dae5ef538",
+     "members": 1,
+     "records": 2937
     },
     {
      "file": "npdes_outfalls_layer.zip",
      "url": "https://echo.epa.gov/files/echodownloads/npdes_outfalls_layer.zip",
      "status": 200,
      "bytes": 53048786,
-     "last_modified": "Sun, 29 Nov 2026 09:56:12 GMT"
+     "last_modified": "Sun, 29 Nov 2026 09:56:12 GMT",
+     "sha256": "bfc7a5b3cb5feee3086f162d4d461dbb2f489935e820fa7990b620eec990bc00",
+     "members": 1,
+     "records": 869190
     },
     {
      "file": "pipeline_caa_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/pipeline_caa_downloads.zip",
      "status": 200,
      "bytes": 5362503,
-     "last_modified": "Sun, 29 Nov 2026 11:40:40 GMT"
+     "last_modified": "Sun, 29 Nov 2026 11:40:40 GMT",
+     "sha256": "9f4404cadd7f5a4224479465611539cabe342869a2d21e63f5fd396ba86f9e69",
+     "members": 1,
+     "records": 67565
     },
     {
      "file": "pipeline_rcra_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/pipeline_rcra_downloads.zip",
      "status": 200,
      "bytes": 53749475,
-     "last_modified": "Sun, 29 Nov 2026 11:41:58 GMT"
+     "last_modified": "Sun, 29 Nov 2026 11:41:58 GMT",
+     "sha256": "99e340c28af5e8db0145638c198a85752621b6ef0b7a615ffca1dc53bb78e76c",
+     "members": 5,
+     "records": 1250670
     },
     {
      "file": "rcra_downloads.zip",
      "url": "https://echo.epa.gov/files/echodownloads/rcra_downloads.zip",
      "status": 200,
      "bytes": 118914107,
-     "last_modified": "Sun, 29 Nov 2026 06:05:02 GMT"
+     "last_modified": "Sun, 29 Nov 2026 06:05:02 GMT",
+     "sha256": "f1c289a446689d37925688afedfa9a14c4de77342915441aa7c3933868bef705",
+     "members": 6,
+     "records": 7040650
     }
    ],
    "estimated_bytes": 16930207537,
@@ -801,8 +997,52 @@
      "text": "Older snapshots exist in independent archives.",
      "label": "unconfirmed",
      "basis": "not searched exhaustively"
+    },
+    {
+     "text": "44 files (16,930,207,537 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "44 files were stored in the production R2 archive.",
+     "label": "verified",
+     "basis": "log of archive-echo run 47205268298; the stored copies were not read back"
+    },
+    {
+     "text": "The 44 ZIPs hold 175 members (173 CSV, 2 PDF), 199,409,393,601 bytes unzipped and 624,147,595 records, not counting headers.",
+     "label": "verified",
+     "basis": "every member read 2026-12-03; newlines outside quotes, less one header per CSV; no file ends inside a quote. Python's csv module gives the same count on 4 files with line breaks inside fields"
+    },
+    {
+     "text": "Two CSVs have a header and no records: NPDES_BIOSOLIDS_INFML_ENF_ACTIONS and ATTAINS_AU_CATCHMENTS.",
+     "label": "verified",
+     "basis": "read 2026-12-03"
+    },
+    {
+     "text": "SDWA_PUB_WATER_SYSTEMS has e-mail and telephone columns and CASE_DEFENDANTS has defendant names.",
+     "label": "verified",
+     "basis": "headers 2026-12-03; whether they identify individuals was not checked"
+    },
+    {
+     "text": "EPA publishes no checksums for these files.",
+     "label": "unconfirmed",
+     "basis": "none found or compared; not searched exhaustively"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 44,
+    "bytes": 16930207537,
+    "urls": 44,
+    "ledger_rows": 44,
+    "first_retrieved": "2026-12-02T22:15:37Z",
+    "last_retrieved": "2026-12-03T00:29:36Z",
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 44,
+     "workflow_run": 47205268298
+    }
+   }
   },
   {
    "id": "svi",
@@ -892,8 +1132,32 @@
      "text": "No 2024 edition has been published.",
      "label": "unconfirmed",
      "basis": "a 404 at a guessed URL"
+    },
+    {
+     "text": "29 files (936,333,027 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "29 files were stored in the production R2 archive.",
+     "label": "verified",
+     "basis": "log of archive-echo run 47203781273; the stored copies were not read back"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 29,
+    "bytes": 936333027,
+    "urls": 29,
+    "ledger_rows": 29,
+    "first_retrieved": "2026-12-02T20:26:25Z",
+    "last_retrieved": "2026-12-02T21:28:35Z",
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 29,
+     "workflow_run": 47203781273
+    }
+   }
   },
   {
    "id": "billion-dollar-disasters",
@@ -955,8 +1219,32 @@
      "text": "Whether the Climate Central permission contact would license the series.",
      "label": "unconfirmed",
      "basis": "not asked"
+    },
+    {
+     "text": "71 files (6,777,172 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "71 files were stored in the production R2 archive.",
+     "label": "verified",
+     "basis": "log of archive-echo run 47202656347; the stored copies were not read back"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 71,
+    "bytes": 6777172,
+    "urls": 71,
+    "ledger_rows": 71,
+    "first_retrieved": "2026-12-02T15:58:36Z",
+    "last_retrieved": "2026-12-02T15:59:36Z",
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 71,
+     "workflow_run": 47202656347
+    }
+   }
   },
   {
    "id": "food-security",
@@ -1014,8 +1302,32 @@
      "text": "Other archives (NBER, ICPSR, IPUMS) hold 1995-2009.",
      "label": "unconfirmed",
      "basis": "not checked; IPUMS terms restrict redistribution"
+    },
+    {
+     "text": "69 files (666,380,957 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "69 files were stored in the production R2 archive.",
+     "label": "verified",
+     "basis": "log of archive-echo run 47204714472; the stored copies were not read back"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 69,
+    "bytes": 666380957,
+    "urls": 69,
+    "ledger_rows": 75,
+    "first_retrieved": "2026-12-02T21:28:42Z",
+    "last_retrieved": "2026-12-02T23:16:45Z",
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 69,
+     "workflow_run": 47204714472
+    }
+   }
   },
   {
    "id": "embassy-air",
@@ -1078,8 +1390,23 @@
      "text": "Data published before 2015 outside this folder (stateair.net) match it.",
      "label": "unconfirmed",
      "basis": "not checked"
+    },
+    {
+     "text": "6841 files (896,034,418 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 6841,
+    "bytes": 896034418,
+    "urls": 6841,
+    "ledger_rows": 6841,
+    "first_retrieved": "2026-12-02T16:00:02Z",
+    "last_retrieved": "2026-12-02T19:21:35Z",
+    "verified": "2026-12-03"
+   }
   },
   {
    "id": "wqp",
@@ -1122,7 +1449,11 @@
      "label": "unconfirmed",
      "basis": "none found in one search"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": false,
+    "reason": "download running since 2026-12-02; 35 of 56 states and territories listed as done on 2026-12-03, with one failed window (Montana 2026) to retry"
+   }
   },
   {
    "id": "future-risk-index",
@@ -1191,8 +1522,33 @@
      "text": "The parent National Risk Index v1.20 remains on RAPT and OpenFEMA, with no update plan.",
      "label": "unconfirmed",
      "basis": "search excerpts of FEMA and GAO; an OpenFEMA title query returned nothing"
+    },
+    {
+     "text": "4 files (8,328,300 bytes) are held at D:/datasites-archive; each matches its recorded SHA-256 and size, and every ZIP passes its CRC check.",
+     "label": "verified",
+     "basis": "datasites_core.archive verify, 2026-12-03, 0 problems"
+    },
+    {
+     "text": "4 files were stored in the production R2 archive.",
+     "label": "verified",
+     "basis": "log of archive-echo run 47202279911; the stored copies were not read back"
     }
-   ]
+   ],
+   "acquired": {
+    "complete": true,
+    "files": 4,
+    "bytes": 8328300,
+    "urls": 4,
+    "ledger_rows": 4,
+    "first_retrieved": "2026-12-02T15:58:25Z",
+    "last_retrieved": "2026-12-02T15:58:31Z",
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 4,
+     "workflow_run": 47202279911
+    }
+   }
   }
- ]
+ ],
+ "acquired_checked": "2026-12-03"
 }

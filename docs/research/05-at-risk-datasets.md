@@ -5,12 +5,31 @@ terms. **[U]** means unconfirmed: a secondary source, a search excerpt, or an in
 and the per-file sizes are in [at-risk/inventory.json](at-risk/inventory.json).
 `node scripts/verify/at-risk.mjs` checks this report, and `--live` asks the sources again.
 
-**State of the work:** researched and sized. Nothing is acquired yet, beyond small samples (the Future Risk Index workbooks, the
-NOAA event CSVs, a few embassy and AirNow hourly files, and one county-year of water quality). No contract, pipeline, workflow or stored copy
-exists. SHA-256 is recorded only for the three files downloaded whole and kept for comparison; the rest get checksums when they are
-acquired. Licence statements marked [U] still need the publisher's terms read before `commercial_ok` is set.
+**State of the work (3 December 2026):** nine of the ten datasets are downloaded to `D:/datasites-archive` on the owner's PC, and every
+file matches its recorded SHA-256 and size [V]. The Water Quality Portal is still downloading. Six are also in the production R2 archive:
+ECHO, EJI, SVI, food security, billion-dollar disasters and the Future Risk Index [V, from the workflow logs; the copies were not read
+back]. The R2 ECHO snapshot was fetched separately from the one on D: and the two were not compared. Holding a file is not publishing it:
+only billion-dollar disasters has a contract and pipeline so far. The reports' other claims date from 2 December. Licence statements
+marked [U] still need the publisher's terms read before `commercial_ok` is set.
+
+## Held
+
+| Dataset | Files | Bytes | In R2 production |
+|---|---|---|---|
+| EPA EJScreen | 13 | 24,755,306,787 | no |
+| CDC EJI | 10 | 262,730,750 | yes |
+| EPA TRI | 77 | 4,759,623,507 | no |
+| EPA ECHO | 44 | 16,930,207,537 | yes (own snapshot) |
+| CDC SVI | 29 | 936,333,027 | yes |
+| NOAA Billion-Dollar Disasters | 71 | 6,777,172 | yes |
+| USDA food security | 69 | 666,380,957 | yes |
+| Embassy air quality | 6,841 | 896,034,418 | no |
+| Water Quality Portal | downloading | | no |
+| FEMA Future Risk Index | 4 | 8,328,300 | yes |
 
 ## Summary
+
+Sizes here are the 2 December estimates; what is held is above.
 
 | Dataset | State | Proposed site | Size | Main risk |
 |---|---|---|---|---|
@@ -62,7 +81,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Availability:** removed by EPA; a 404 today does not show it is permanent. PEDP runs a rebuilt v2.3 tool [V], which is a reconstruction. Removal date 5 February 2025 [U].
 - **Coverage and gaps:** annual, 2015-2024, block group, and tract in later years [V]. The Internet Archive item claims 2015-2024 but has no 2019 [V]. No 2025 release located [U].
 - **Acquisition and storage:** stream the ten ZIPs from Zenodo and check MD5, then compare members with Wayback captures. 24.8 GB; the CSVs alone would be a small fraction of it, since the geodatabases dominate [U].
-- **Quality and verification:** Zenodo and Internet Archive MD5s match for the nine years both have [V], so the archive.org copy (faster) is fetched and checked against Zenodo; contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
+- **Quality and verification:** Zenodo and Internet Archive MD5s match for the nine years both have [V], so the archive.org copy (faster) is fetched and checked against Zenodo; all ten yearly ZIPs held here match Zenodo's MD5s [V]. Contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
 - **License:** EPA work, public domain in origin [U]; Zenodo labels its deposit CC BY 4.0 and Dataverse CC0 [V]. Credit the depositor either way.
 - **Integration and open issues:** `table` per year at tract level, plus original files. Block-group CSVs exceed what the table API serves, so publish them as downloads. Waits on the preservation store.
 
@@ -73,7 +92,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Availability:** available [V]. Removed in early 2025 and restored under a court order [U].
 - **Coverage and gaps:** two editions, 2022 and 2024 [V]. The 2024 edition adds a climate burden module (map services named `OverallEnvironmentalJusticeIndexAndClimate_2024` [V]). County map PDFs (15.7 GB on Zenodo [V]) are derived products.
 - **Acquisition and storage:** plain GETs; 0.34 GB including the Zenodo copy. The county PDFs are left out.
-- **Quality and verification:** the official 2024 geodatabase and the Zenodo copy have the same byte size [V]; hashes not compared. The official 2024 CSV is a 24.9 MB ZIP and the Zenodo CSV is 79.4 MB unzipped [V], so compare contents, not sizes.
+- **Quality and verification:** the official 2024 geodatabase and the Zenodo copy are the same file (same SHA-256) [V]. The official 2024 CSV is a 24.9 MB ZIP and the Zenodo CSV is 79.4 MB unzipped [V], so compare contents, not sizes.
 - **License:** US federal work [U]; Zenodo copy CC0 [V].
 - **Integration and open issues:** one `table` per edition on pollutiondata; ranks are relative to the edition, so no cross-edition changes. Weekly conditional check.
 
@@ -92,11 +111,11 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 ### 4. EPA Enforcement and Compliance History Online
 
 - **Sources:** 44 ZIPs on EPA's data downloads page [V]. Archive: the Internet Archive EPA item says it includes ECHO [U].
-- **Availability:** available; most files rewritten within the last week [V]. The demographics file is unchanged since 12 May 2025, and AFS, the older air system, since 22 May 2019 [V].
+- **Availability:** available; most files rewritten within the week before 2 December [V]. The demographics file is unchanged since 12 May 2025, and AFS, the older air system, since 22 May 2019 [V].
 - **Coverage and gaps:** discharge reports from before FY2009 through FY2026 [V]; air, hazardous waste, drinking water, enforcement cases and facility registry are current-state files. No dated past snapshots are published [V].
-- **Acquisition and storage:** 16.93 GB a snapshot [V]. The largest is NPDES effluent violations (3.0 GB), then pre-2009 discharge reports (1.4 GB) [V].
-- **Quality and verification:** sizes and dates recorded for all 44 [V]; not opened. Files are rewritten even when years are old, so compare contents before calling something a revision.
-- **License:** US federal work [U]. Facility records can name people as contacts; check before publishing tables.
+- **Acquisition and storage:** all 44 ZIPs retrieved from 22:15 UTC on 2 December to 00:29 UTC on 3 December 2026: 16,930,207,537 bytes [V]. SHA-256, member count and record count per file are in the inventory. `archive-echo` takes a snapshot monthly, and the first production one stored 44 files on 3 December [V]. The largest is NPDES effluent violations (3.0 GB), then pre-2009 discharge reports (1.4 GB) [V].
+- **Quality and verification:** all 44 match their SHA-256 and size, and no ZIP member fails its CRC [V]. Every member was read: 173 CSVs and 2 PDFs, 199.4 GB unzipped, 624,147,595 records without headers [V]. Line counts overstate this: 20 CSVs have line breaks inside fields (`CASE_ENFORCEMENTS` has 252,276 lines and 137,259 records), so a parser must honour quotes [V]. Two CSVs have only a header [V]. Records are counted, not checked for meaning, duplicates or agreement between files. No EPA checksums were found to compare [U]. Files are rewritten even when years are old, so compare contents before calling something a revision.
+- **License:** US federal work [U]. `SDWA_PUB_WATER_SYSTEMS` has e-mail and telephone columns and `CASE_DEFENDANTS` has defendant names [V]; leave out or review those before publishing tables. Whether they identify individuals was not checked [U].
 - **Integration and open issues:** monthly full snapshots (decided 2026-12-02), with a small served subset (exporter, drinking water, cases) proposed.
 
 <a id="svi"></a>
@@ -169,7 +188,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 
 Made by the owner on 2 December 2026:
 
-1. **Placement:** EJScreen, EJI, TRI and ECHO go on a new site, `pollutiondata.dev`, which the owner is buying. The others go to the
+1. **Placement:** EJScreen, EJI, TRI and ECHO go on a new site, `pollutiondata.dev`, which the owner has since bought. The others go to the
    sites proposed above.
 2. **Storage:** all ten datasets, staged at `D:\datasites-archive` on the owner's PC first.
 3. **Water Quality Portal:** everything.
@@ -181,7 +200,9 @@ post-2024 events.
 
 ## Not acquired, and why
 
-Nothing is acquired at production scale: large downloads need the owner's approval of volume and destination. Beyond that, 1995-2009 food
+The Water Quality Portal is still downloading; 35 of 56 states and territories were done on 3 December, one window failed (Montana,
+2026) and 14,184 results in seven other states fell in no date window and are to be classified. EJScreen, TRI and embassy air quality are
+not in R2 production yet. Beyond that, 1995-2009 food
 security microdata (not located), post-2024 billion-dollar events (terms), FEMA's own pages (403), USGS's blog (403), usda.gov's
 announcement (403), DataLumos (403) and the University of Chicago's EJI files (metadata-only) were not obtained. Refused hosts were not
 retried with another User-Agent.
