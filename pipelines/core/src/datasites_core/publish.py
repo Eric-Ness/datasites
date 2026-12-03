@@ -5,6 +5,7 @@ A pipeline module (named by the contract's `pipeline` field) provides how to get
     resources(ctx) -> dict[str, str]     the same, computed at run time (e.g. one URL per year), or
     collect(ctx) -> dict[str, bytes]     for paged APIs; ctx.get(url, params=...) retries and sets the UA
 optionally:
+    DATE_URLS: dict[str, str]            name -> URL whose Last-Modified dates that resource, when its own doesn't
     normalize(name, body) -> bytes       strips volatile bits (timestamps) before change detection
 and, by contract kind:
     series  transform(raw) -> DataFrame  columns: series, location, <schema>; optional location_name
@@ -270,12 +271,14 @@ def _collect(
             }
     else:
         resources = module.resources(CollectContext(contract, now, store)) if hasattr(module, "resources") else module.RESOURCES
+        date_urls: dict[str, str] = getattr(module, "DATE_URLS", {})
         for name, url in resources.items():
+            dated = _source_date(fetcher, date_urls[name]) if name in date_urls else None
             prior = state["upstream"].get(name, {})
             got = fetcher(url, prior.get("etag"), prior.get("last_modified"))
             if got.not_modified and prior.get("norm_sha256") and prior.get("url") == url:
                 bodies[name] = None  # loaded (or refetched) only if a rebuild is needed
-                upstream[name] = prior
+                upstream[name] = {**prior, "last_modified": dated} if dated else prior
                 continue
             if got.body is None:
                 got = fetcher(url, None, None)
@@ -284,13 +287,21 @@ def _collect(
             upstream[name] = {
                 "url": url,
                 "etag": got.etag,
-                "last_modified": got.last_modified,
+                "last_modified": dated or got.last_modified,
                 **_archive(store, contract, name, url, got.body, marked),
                 "norm_sha256": sha256(normalize(name, got.body)),
                 "retrieved_at": iso(now),
             }
     content = sha256("\n".join(f"{n}:{upstream[n]['norm_sha256']}" for n in sorted(upstream)).encode())
     return bodies, upstream, content
+
+
+def _source_date(fetcher: Fetcher, url: str) -> str:
+    """The Last-Modified of a resource's DATE_URLS entry. Without one, stale data would look current, so it's an error."""
+    date = fetcher(url, None, None).last_modified
+    if not date or not http_date_to_iso(date):
+        raise ValueError(f"no Last-Modified from {url}")
+    return date
 
 
 def _materialize(bodies: dict[str, bytes | None], upstream: dict[str, Any], store: Store, fetcher: Fetcher) -> dict[str, bytes]:
