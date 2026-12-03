@@ -105,13 +105,16 @@ def _safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name).lstrip(".") or "file"
 
 
-def acquire(client: httpx.Client, folder: Path, source: Source, known: dict[str, dict[str, Any]], *, sleep=time.sleep) -> str:
-    """Fetch one file. Returns "unchanged", "same" (new response, bytes already held) or "new"."""
+def acquire(client: httpx.Client, folder: Path, source: Source, known: dict[str, dict[str, Any]], *, held: Callable | None = None, sleep=time.sleep) -> str:
+    """Fetch one file. Returns "unchanged", "same" (new response, bytes already held) or "new".
+
+    `held` says whether a ledger row's file is still kept, when that is somewhere other than this folder."""
     (folder / "partial").mkdir(parents=True, exist_ok=True)
     before = known.get(source.url)
-    held = before and (folder / "files" / before["sha256"] / before["name"]).exists()
+    have_it = held or (lambda row: (folder / "files" / row["sha256"] / row["name"]).exists())
+    kept = bool(before) and have_it(before)
     headers = {"Accept-Encoding": "identity"}
-    if held:
+    if kept:
         if before.get("etag"):
             headers["If-None-Match"] = before["etag"]
         elif before.get("last_modified"):

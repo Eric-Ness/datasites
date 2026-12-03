@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import threading
 import time
 from datetime import datetime, timezone
@@ -16,6 +17,14 @@ from .contracts import repo_root
 
 class PreconditionFailed(Exception):
     """A conditional write lost a race: someone else changed the object first."""
+
+
+ARCHIVE_PREFIX = "archive/"  # preserved originals (archive.py): written once, never deleted by this code
+
+
+def refuse_archive(key: str) -> None:
+    if key.startswith(ARCHIVE_PREFIX):
+        raise ValueError(f"{key}: the archive is permanent")
 
 
 class Store(Protocol):
@@ -31,6 +40,14 @@ class Store(Protocol):
         """Writes the object and returns its new etag. Raises PreconditionFailed if a condition fails."""
         ...
 
+    def put_file(self, key: str, path: Path, content_type: str, sha256: str) -> None:
+        """Streams a file of any size from disk, and records its SHA-256 with it."""
+        ...
+
+    def head(self, key: str) -> tuple[int, str | None] | None:
+        """(size, SHA-256 recorded by put_file), or None if the key does not exist."""
+        ...
+
     def list(self, prefix: str) -> list[str]: ...
 
     def list_dated(self, prefix: str) -> list[tuple[str, datetime]]:
@@ -38,7 +55,7 @@ class Store(Protocol):
         ...
 
     def delete(self, key: str) -> None:
-        """Removes the key; a missing key is not an error."""
+        """Removes the key; a missing key is not an error. Refuses keys under ARCHIVE_PREFIX."""
         ...
 
 
@@ -107,7 +124,24 @@ class LocalStore:
     def list_dated(self, prefix: str) -> list[tuple[str, datetime]]:
         return [(k, datetime.fromtimestamp(self._path(k).stat().st_mtime, timezone.utc)) for k in self.list(prefix)]
 
+    def put_file(self, key, path, content_type, sha256) -> None:
+        dest = self._path(key)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(f"{dest.name}.{threading.get_ident()}.tmp")
+        shutil.copyfile(path, tmp)
+        os.replace(tmp, dest)
+        with self._lock:
+            self.writes += 1
+
+    def head(self, key):
+        path = self._path(key)
+        if not path.is_file():
+            return None
+        with path.open("rb") as fh:
+            return path.stat().st_size, hashlib.file_digest(fh, "sha256").hexdigest()
+
     def delete(self, key: str) -> None:
+        refuse_archive(key)
         self._path(key).unlink(missing_ok=True)
 
 
@@ -193,7 +227,32 @@ class R2Store:
             found.extend((obj["Key"], obj["LastModified"].astimezone(timezone.utc)) for obj in page.get("Contents", []))
         return found
 
+    def put_file(self, key, path, content_type, sha256) -> None:
+        from boto3.s3.transfer import TransferConfig
+
+        self.client.upload_file(
+            str(path),
+            self.bucket,
+            key,
+            ExtraArgs={"ContentType": content_type, "Metadata": {"sha256": sha256}},
+            Config=TransferConfig(multipart_threshold=64 << 20, multipart_chunksize=64 << 20, max_concurrency=4),
+        )
+        with self._lock:
+            self.writes += 1
+
+    def head(self, key):
+        from botocore.exceptions import ClientError
+
+        try:
+            found = self.client.head_object(Bucket=self.bucket, Key=key)
+        except ClientError as err:
+            if err.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                return None
+            raise
+        return found["ContentLength"], found.get("Metadata", {}).get("sha256")
+
     def delete(self, key: str) -> None:
+        refuse_archive(key)
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
 

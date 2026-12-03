@@ -1,0 +1,63 @@
+name: archive-echo
+
+# Monthly snapshot of EPA ECHO's 44 download files into the permanent archive (pipelines/core/src/datasites_core/archive.py).
+# EPA rewrites most of them weekly and keeps no past copies. An unchanged file costs one 304; a full month is about 17 GB.
+# Files are never replaced or deleted, so this adds up to about 203 GB a year. Nothing here is published.
+# The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
+# (Actions → Run workflow) always work.
+
+on:
+  schedule:
+    - cron: "43 5 6 * *" # 05:43 UTC on the 6th; odd minutes avoid GitHub's top-of-the-hour queue
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: "Dataset to archive"
+        type: choice
+        options: [echo, billion-dollar-disasters, eji, embassy-air, food-security, future-risk-index, svi]
+        default: echo
+      target:
+        type: choice
+        options: [production, staging]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: vars.INGEST_ENABLED == 'true' || github.event_name == 'workflow_dispatch' # the switch only gates the schedule
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment: ${{ inputs.target || 'production' }}
+    defaults:
+      run:
+        working-directory: pipelines
+    env:
+      # only a scheduled run is what the monitor expects
+      HC_URL: ${{ github.event_name == 'schedule' && secrets.HC_ARCHIVE_ECHO || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.2 # exact tag: setup-uv has no moving major tag
+        with:
+          enable-cache: true
+      - name: Ping tickharbor (start)
+        if: env.HC_URL != ''
+        run: curl -fsS -m 10 --retry 3 "$HC_URL/start" || true
+      - name: Archive
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: >
+          uv run --frozen python -m datasites_core.archive fetch
+          --target "${{ inputs.target || 'production' }}"
+          "${{ inputs.dataset || 'echo' }}"
+      - name: Ping tickharbor (result)
+        if: always() && env.HC_URL != ''
+        run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true

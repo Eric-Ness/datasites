@@ -115,6 +115,15 @@ check(gcRuns > 0 && gcRuns <= 5, `${gcFile}: expected a weekly schedule, got ~${
 monthlyMinutes += gcRuns * 5;
 perWorkflow.push(`gc=${Math.round(gcRuns * 5)}`);
 
+// archive-echo: monthly, gated like ingest, and only ever adds to the archive. Its minutes (about 135 a run) are outside
+// the ingest budget, which catches schedules set too often.
+const archiveFile = "archive-echo.yml";
+const archiveJob = wf[archiveFile]?.jobs?.archive;
+check(archiveJob && /vars\.INGEST_ENABLED == 'true'/.test(archiveJob.if ?? ""), `${archiveFile}: missing, or its archive job is not gated on INGEST_ENABLED`);
+check(/datasites_core\.archive fetch /.test(runText(archiveJob)), `${archiveFile}: does not run the archive`);
+const archiveRuns = (wf[archiveFile].on?.schedule ?? []).reduce((n, s) => n + runsPerDay(s.cron) * 30, 0);
+check(archiveRuns > 0 && archiveRuns <= 1, `${archiveFile}: expected a monthly schedule, got ~${archiveRuns} runs/month`);
+
 const stale = Object.keys(MINUTES_PER_RUN).filter((f) => !ingestFiles.includes(f));
 check(stale.length === 0, `MINUTES_PER_RUN lists workflows that no longer exist: ${stale.join(", ")}`);
 check(
