@@ -112,14 +112,17 @@ def test_end_to_end_publish(store, module, dataset, fixture):
     etag = 'W/"abc"'
 
     def fetcher(requested, if_etag, last_modified):
+        if requested in (vsrr_overdose.date_url(vsrr_overdose.COUNTY_ID), vsrr_overdose.date_url(vsrr_overdose.STATE_ID)):
+            return Fetched(requested, 200, b"", None, "Wed, 14 Oct 2026 14:05:28 GMT")
         assert requested == url
         if if_etag == etag:
             return Fetched(url, 304, None, etag, last_modified)
-        return Fetched(url, 200, body(fixture), etag, "Wed, 14 Oct 2026 14:05:28 GMT")
+        return Fetched(url, 200, body(fixture), etag, "Thu, 03 Dec 2026 12:44:48 GMT")  # when the export was made
 
     first = publish.run_dataset(contract, store, fetcher=fetcher, now=NOW)
     assert first.outcome == "published", first.report.as_dict()
     doc, _ = get_json(store, version_key("healthdata", dataset, first.version))
+    assert doc["source"]["source_updated_at"] == "2026-10-14T14:05:28Z"  # from DATE_URLS
     assert doc["source"]["license"] == "LicenseRef-US-Government-Work"
     second = publish.run_dataset(contract, store, fetcher=fetcher, now=NOW.replace(day=7))
     assert second.outcome == "unchanged"

@@ -25,8 +25,11 @@ import polars as pl
 
 from datasites_core import geo
 
-URL = "https://data.cdc.gov/api/views/ijqb-a7ye/rows.csv?accessType=DOWNLOAD"
+from .vsrr_overdose import date_url
+
+URL = "https://data.cdc.gov/api/v3/views/ijqb-a7ye/export.csv"
 RESOURCES = {"kindergarten": URL}
+DATE_URLS = {"kindergarten": date_url("ijqb-a7ye")}
 
 COLUMNS = [
     "Vaccine/Exemption", "Dose", "Geography Type", "Geography", "School Year", "Estimate (%)", "Population Size",
