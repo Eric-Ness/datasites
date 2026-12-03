@@ -461,6 +461,126 @@
   },
   {
     "site": "climatedata",
+    "id": "billion-dollar-disasters",
+    "kind": "table",
+    "title": "Billion-dollar weather and climate disasters, all NOAA releases (1980-2024)",
+    "description": "NOAA's list of US weather and climate disasters that each cost at least a billion dollars, 1980 to 2024, as published in 21 archived releases from March 2020 to January 2025 and in the last file on NOAA's website: dates, type, cost and deaths for each event. NOAA stopped updating the list in 2025.",
+    "cadence": "P1Y",
+    "check_every": "P30D",
+    "sla": "P100Y",
+    "discontinued": true,
+    "needs_credentials": false,
+    "source": {
+      "name": "NOAA NCEI, U.S. Billion-Dollar Weather and Climate Disasters (accession 0209268)",
+      "publisher": "NOAA National Centers for Environmental Information",
+      "url": "https://www.ncei.noaa.gov/access/billions/",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "NOAA National Centers for Environmental Information (NCEI), U.S. Billion-Dollar Weather and Climate Disasters (2025), https://www.ncei.noaa.gov/access/billions/, DOI 10.25921/stkw-7w73."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "release",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "NCEI accession version (1.1 to 21.21), or website for the last file on NOAA's site"
+      },
+      {
+        "name": "event",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Position of the event in the release's file"
+      },
+      {
+        "name": "released",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Date of the release's file at NCEI; null for website, which carries none"
+      },
+      {
+        "name": "name",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Event name as NOAA wrote it in this release"
+      },
+      {
+        "name": "disaster",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Drought, Flooding, Freeze, Severe Storm, Tropical Cyclone, Wildfire or Winter Storm"
+      },
+      {
+        "name": "begin_date",
+        "type": "date",
+        "unit": null,
+        "nullable": false,
+        "description": "First day of the event"
+      },
+      {
+        "name": "end_date",
+        "type": "date",
+        "unit": null,
+        "nullable": false,
+        "description": "Last day of the event"
+      },
+      {
+        "name": "cost_adjusted",
+        "type": "float",
+        "unit": "million USD",
+        "nullable": true,
+        "description": "Cost in CPI-adjusted dollars of the release; null where NOAA wrote TBD"
+      },
+      {
+        "name": "cost_unadjusted",
+        "type": "float",
+        "unit": "million USD",
+        "nullable": true,
+        "description": "Cost in dollars of the event's time; null before release 19.19 and where NOAA wrote TBD"
+      },
+      {
+        "name": "deaths",
+        "type": "int",
+        "unit": "deaths",
+        "nullable": false,
+        "description": "Deaths attributed to the event"
+      },
+      {
+        "name": "status",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Always original: values as NOAA published them"
+      },
+      {
+        "name": "source_url",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The NOAA file the row came from"
+      },
+      {
+        "name": "source_sha256",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "SHA-256 of that file"
+      }
+    ],
+    "key": [
+      "release",
+      "event"
+    ],
+    "partition": "release"
+  },
+  {
+    "site": "climatedata",
     "id": "co2-monthly",
     "kind": "series",
     "title": "Monthly atmospheric CO2",
