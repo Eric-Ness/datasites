@@ -176,7 +176,7 @@ checks: { rows_min_ratio: 0.995, ranges: { tavg_f: [-60, 130] }, max_null_fracti
 `fetch → archive raw → change check → transform → validate → upload files → write version record → flip manifest`
 
 1. **Fetch,** using the stored ETag and Last-Modified values. If the source says nothing changed, stop.
-2. **Archive** the raw download, deduplicated by hash. It's the one thing you can't recreate if a federal source disappears. Copy the archive monthly to a second provider such as Backblaze B2.
+2. **Archive** the raw download, deduplicated by hash. It's the one thing you can't recreate if a federal source disappears. Copy the archive monthly to a second provider such as Backblaze B2. Originals of at-risk datasets go under `archive/` instead of `raw/`: every version is kept for good, and the store code refuses to delete them (`pipelines/core/src/datasites_core/archive.py`).
 3. **Change check:** hash the raw data together with the contract and code versions. If the hash matches the last run, stop. Including the code version means a bug fix republishes even when the source didn't change.
 4. **Transform** into deterministic files (sorted rows, fixed number formatting). The same input always produces byte-identical output.
 5. **Validate:** schema, row counts compared with the last version, physical value ranges, null rates and sudden jumps. A failure **blocks** the publish. The previous version keeps serving, the bad one is quarantined for review, and you get an alert.

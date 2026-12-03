@@ -105,6 +105,7 @@ Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`. 
 
 | Check | Schedule (cron, UTC) | Grace | Where its ping URL goes |
 |---|---|---|---|
+| `datasites-archive-echo` | `43 5 6 * *` | 12 hours | `gh secret set HC_ARCHIVE_ECHO --env production` |
 | `datasites-ingest-air` | `19 16 * * *` | 3 hours | `gh secret set HC_INGEST_AIR --env production` |
 | `datasites-ingest-carbon` | `41 6 * * 2` | 6 hours | `gh secret set HC_INGEST_CARBON --env production` |
 | `datasites-ingest-climate` | `23 14 * * *` | 3 hours | `gh secret set HC_INGEST_CLIMATE --env production` |
@@ -121,7 +122,7 @@ Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`. 
 | `datasites-api-freshness` | `*/15 * * * *` | 30 minutes | `pnpm --filter @datasites/api exec wrangler secret put HEALTHCHECK_URL` |
 
 **Optional settings:**
-- A run time limit for the slow-run alert: 60 minutes for water (runs can take that long), 20 minutes for wildfire (runs take 3 to 12, depending on how much fire data changed, and the workflow stops at 20), 30 minutes for election (while roll-calls fills in its history, a run fetches for up to 25 minutes and the workflow stops at 45; afterwards runs take about 3) and 10 minutes for the others (they take under 10).
+- A run time limit for the slow-run alert: 360 minutes for archive-echo (a full snapshot took 134 from a home connection), 60 minutes for water (runs can take that long), 20 minutes for wildfire (runs take 3 to 12, depending on how much fire data changed, and the workflow stops at 20), 30 minutes for election (while roll-calls fills in its history, a run fetches for up to 25 minutes and the workflow stops at 45; afterwards runs take about 3) and 10 minutes for the others (they take under 10).
 - A `datasites` tag on the checks, so `https://ping.tickharbor.net/api/v1/status?tag=datasites` shows them together.
 
 The project's email and ntfy channels deliver the alerts.
