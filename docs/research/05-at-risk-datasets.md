@@ -62,7 +62,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Availability:** removed by EPA; a 404 today does not show it is permanent. PEDP runs a rebuilt v2.3 tool [V], which is a reconstruction. Removal date 5 February 2025 [U].
 - **Coverage and gaps:** annual, 2015-2024, block group, and tract in later years [V]. The Internet Archive item claims 2015-2024 but has no 2019 [V]. No 2025 release located [U].
 - **Acquisition and storage:** stream the ten ZIPs from Zenodo and check MD5, then compare members with Wayback captures. 24.8 GB; the CSVs alone would be a small fraction of it, since the geodatabases dominate [U].
-- **Quality and verification:** Zenodo and Internet Archive sizes match for the nine years both have [V]; contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
+- **Quality and verification:** Zenodo and Internet Archive MD5s match for the nine years both have [V], so the archive.org copy (faster) is fetched and checked against Zenodo; contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
 - **License:** EPA work, public domain in origin [U]; Zenodo labels its deposit CC BY 4.0 and Dataverse CC0 [V]. Credit the depositor either way.
 - **Integration and open issues:** `table` per year at tract level, plus original files. Block-group CSVs exceed what the table API serves, so publish them as downloads. Waits on the preservation store.
 
@@ -97,7 +97,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** 16.93 GB a snapshot [V]. The largest is NPDES effluent violations (3.0 GB), then pre-2009 discharge reports (1.4 GB) [V].
 - **Quality and verification:** sizes and dates recorded for all 44 [V]; not opened. Files are rewritten even when years are old, so compare contents before calling something a revision.
 - **License:** US federal work [U]. Facility records can name people as contacts; check before publishing tables.
-- **Integration and open issues:** scope decision needed. A full snapshot now plus quarterly ones, with a small served subset (exporter, drinking water, cases), is the proposal.
+- **Integration and open issues:** monthly full snapshots (decided 2026-12-02), with a small served subset (exporter, drinking water, cases) proposed.
 
 <a id="svi"></a>
 ### 5. CDC/ATSDR Social Vulnerability Index
@@ -149,10 +149,10 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Sources:** waterqualitydata.us, WQX 2.2 (legacy) and WQX 3.0 (beta) [V]; EPA modernization guide [V]. `waterdata.usgs.gov` refused our client with a 403, so its blog was not read [V].
 - **Availability:** available [V].
 - **Coverage and gaps:** 451,058,260 results at 1,159,221 sites [V]. The legacy profile has no USGS results after 11 March 2024 [V]; they are in the beta profile [V], whose counts were not measured.
-- **Acquisition and storage:** by state and year with pauses. About 37 GB zipped and 410 GB as CSV, extrapolated from one county-year [U]. EPA says the system is past its design capacity [V], so a full pull takes many days of polite requests; ask EPA/USGS for a bulk export first.
+- **Acquisition and storage:** by state and year with pauses. About 37 GB zipped and 410 GB as CSV, extrapolated from one county-year [U]. EPA says the system is past its design capacity [V], so a full pull takes many days of polite requests. `datasites_core.wqp` collects it one request at a time.
 - **Quality and verification:** check each chunk against the portal's result-count header. Units, fractions and detection limits vary by provider, so do not harmonize silently.
 - **License:** federal data are public domain [U]; records come from more than 400 organizations, so per-organization terms need checking.
-- **Integration and open issues:** scope decision needed. Proposal: the site inventory and a fixed list of characteristics at first, not all results.
+- **Integration and open issues:** the owner chose everything (2026-12-02). How much to serve as tables, beyond the preserved originals, is open.
 
 <a id="future-risk-index"></a>
 ### 10. FEMA Future Risk Index
@@ -174,7 +174,9 @@ Made by the owner on 2 December 2026:
 2. **Storage:** all ten datasets, staged at `D:\datasites-archive` on the owner's PC first.
 3. **Water Quality Portal:** everything.
 
-Still open: how often to keep ECHO (monthly adds about 203 GB a year), and whether to ask Climate Central for permission to carry its
+4. **ECHO:** one full snapshot a month (about 203 GB a year).
+
+Still open: whether to ask Climate Central for permission to carry its
 post-2024 events.
 
 ## Not acquired, and why
