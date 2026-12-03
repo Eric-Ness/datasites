@@ -1,0 +1,52 @@
+id: billion-dollar-disasters
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: Billion-dollar weather and climate disasters, all NOAA releases (1980-2024)
+description: >-
+  NOAA's list of US weather and climate disasters that each cost at least a billion dollars, 1980 to 2024, as published
+  in 21 archived releases from March 2020 to January 2025 and in the last file on NOAA's website: dates, type, cost and
+  deaths for each event. NOAA stopped updating the list in 2025.
+pipeline: datasites_climate.billion_dollar_disasters
+check_every: P30D                # final files: one conditional request each
+cadence: P1Y
+sla: P100Y                       # no further release is expected
+discontinued: true
+source:
+  id: noaa-billion-dollar-disasters
+  name: NOAA NCEI, U.S. Billion-Dollar Weather and Climate Disasters (accession 0209268)
+  publisher: NOAA National Centers for Environmental Information
+  url: https://www.ncei.noaa.gov/access/billions/
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # NOAA product; the accession sets citation and liability terms, no reuse limit
+  attribution: >-
+    NOAA National Centers for Environmental Information (NCEI), U.S. Billion-Dollar Weather and Climate Disasters (2025),
+    https://www.ncei.noaa.gov/access/billions/, DOI 10.25921/stkw-7w73.
+key: [release, event]
+partition: release
+# Read with care:
+# - Each release is a complete list. Use one release at a time: adding rows across releases counts events many times.
+# - Adjusted costs use the CPI of the release, so the same event's adjusted cost changes between releases.
+# - Events are renamed, split, merged, added and dropped between releases; "event" is only the row's position.
+# - "website" is the last CSV on NOAA's site. It differs from 21.21 in 26 events (costs or deaths) and has no date.
+# - Some costs were "TBD" when released and are null. Unadjusted costs start with release 19.19 (July 2024).
+schema:
+  - { name: release, type: str, description: "NCEI accession version (1.1 to 21.21), or website for the last file on NOAA's site" }
+  - { name: event, type: int, description: Position of the event in the release's file, from 1 }
+  - { name: released, type: date, nullable: true, description: "Date of the release's file at NCEI; null for website, which carries none" }
+  - { name: name, type: str, description: Event name as NOAA wrote it in this release }
+  - { name: disaster, type: str, description: "Drought, Flooding, Freeze, Severe Storm, Tropical Cyclone, Wildfire or Winter Storm" }
+  - { name: begin_date, type: date, description: First day of the event }
+  - { name: end_date, type: date, description: Last day of the event }
+  - { name: cost_adjusted, type: float, unit: million USD, nullable: true, description: Cost in CPI-adjusted dollars of the release; null where NOAA wrote TBD }
+  - { name: cost_unadjusted, type: float, unit: million USD, nullable: true, description: "Cost in dollars of the event's time; null before release 19.19 and where NOAA wrote TBD" }
+  - { name: deaths, type: int, unit: deaths, description: Deaths attributed to the event }
+  - { name: status, type: str, description: "Always original: values as NOAA published them" }
+  - { name: source_url, type: str, description: The NOAA file the row came from }
+  - { name: source_sha256, type: str, description: SHA-256 of that file }
+checks:
+  min_rows: 7339
+  rows_min_ratio: 1
+  ranges:
+    cost_adjusted: [0, 300000]
+    cost_unadjusted: [0, 300000]
+    deaths: [0, 5000]
