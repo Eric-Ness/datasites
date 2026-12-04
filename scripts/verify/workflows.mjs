@@ -75,7 +75,7 @@ const MINUTES_PER_RUN = {
   "ingest-health.yml": 3, // 142 s forced with nothing changed (2026-11-06): two CDC tables and 17 SAHIE files answer 304; SVI adds 15 weekly 304s; food security adds 32 monthly 304s
   "ingest-housing.yml": 3,
   "ingest-justice.yml": 4, // estimate: about 2 min weekly (102 CDE requests), 10 min once a month (another ~550) // 61 s when nothing changed (2026-11-06); a yearly release republishes about 12,000 files
-  "ingest-pollution.yml": 2, // estimate: one page and 38 one-byte requests (TRI) and two conditional GETs (EJI) when nothing changed; 20 to 60 min when EPA reissues every year; ECHO facilities adds a 448 MB download and about 2 min once a month
+  "ingest-pollution.yml": 2, // estimate: one page and 38 one-byte requests (TRI) and two conditional GETs (EJI) when nothing changed; 20 to 60 min when EPA reissues every year; ECHO facilities adds a 448 MB download and about 2 min once a month, ECHO cases an 81 MB download and under a minute
   "ingest-satellite.yml": 2, // 8 s keyless; Space-Track elements add a few requests
   "ingest-visualize.yml": 1, // 6 s
   "ingest-water.yml": 11, // ~10 min with an API key (65 min measured keyless and throttled)
