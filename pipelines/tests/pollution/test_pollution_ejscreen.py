@@ -10,6 +10,7 @@ import io
 import re
 import zipfile
 
+import httpx
 import pytest
 
 from datasites_core.contracts import load_contract
@@ -187,3 +188,41 @@ def test_zip64_without_a_locator_fails(monkeypatch):
     outer[at : at + 4] = b"XXXX"
     with pytest.raises(ValueError, match="zip64"):
         ejscreen.read_member(RangeCtx({"u": bytes(outer)}), "u", "2024/EJ.csv")
+
+
+class FlakyCtx(RangeCtx):
+    """Answers 404 for the first `fails` requests, like the archive node on 2026-12-04."""
+
+    def __init__(self, files, fails):
+        super().__init__(files)
+        self.fails = fails
+
+    def get(self, url, *, params=None, headers=None, timeout=120):
+        if self.fails:
+            self.fails -= 1
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request))
+        return super().get(url, headers=headers)
+
+
+def test_a_member_is_tried_again_after_a_transient_404():
+    body = _csv(2017, [ROW])
+    waits = []
+    ctx = FlakyCtx({"u": _zip({"2017/EJ.csv": body})}, fails=2)
+    assert ejscreen.read_member_patiently(ctx, "u", "2017/EJ.csv", sleep=waits.append) == body
+    assert waits == list(ejscreen.MEMBER_WAITS[:2])
+
+
+def test_tries_run_out():
+    waits = []
+    ctx = FlakyCtx({"u": _zip({"2017/EJ.csv": _csv(2017, [ROW])})}, fails=10)
+    with pytest.raises(httpx.HTTPStatusError):
+        ejscreen.read_member_patiently(ctx, "u", "2017/EJ.csv", sleep=waits.append)
+    assert waits == list(ejscreen.MEMBER_WAITS)
+
+
+def test_a_missing_member_is_not_retried():
+    waits = []
+    with pytest.raises(ValueError, match="not in the archive"):
+        ejscreen.read_member_patiently(RangeCtx({"u": _zip({"a.csv": b"x"})}), "u", "b.csv", sleep=waits.append)
+    assert waits == []

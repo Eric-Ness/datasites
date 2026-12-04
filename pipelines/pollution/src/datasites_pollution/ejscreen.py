@@ -28,9 +28,11 @@ from __future__ import annotations
 
 import io
 import struct
+import time
 import zipfile
 import zlib
 
+import httpx
 import polars as pl
 
 IA = "https://archive.org/download/fed-archive-epa-combined-2026"
@@ -144,8 +146,34 @@ def read_member(ctx, url: str, member: str) -> bytes:
     return data
 
 
+MEMBER_WAITS = (60, 300, 900)  # seconds before each new try of a whole member
+
+
+def read_member_patiently(ctx, url: str, member: str, *, sleep=time.sleep) -> bytes:
+    """read_member, tried again from the start after a pause when the archive fails mid-way.
+
+    On 2026-12-04 an Internet Archive storage node timed out for minutes and then answered 404 for a file it had served
+    an hour earlier (ingest-pollution run 47362791680); ctx.get retries timeouts but never a 404, so the whole member is
+    tried again here.
+    """
+    for wait in (*MEMBER_WAITS, None):
+        try:
+            return read_member(ctx, url, member)
+        except (httpx.HTTPError, ValueError) as err:
+            transient = (
+                err.response.status_code in (404, 408, 429, 500, 502, 503, 504)
+                if isinstance(err, httpx.HTTPStatusError)
+                else isinstance(err, httpx.HTTPError) or "range requests" in str(err) or "CRC-32" in str(err)
+            )
+            if wait is None or not transient:
+                raise
+            print(f"EJScreen: {member}: {type(err).__name__}: {err}; trying again in {wait} s", flush=True)
+            sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def collect(ctx) -> dict[str, bytes]:
-    return {str(edition): read_member(ctx, url, member) for edition, (url, member) in ARCHIVE.items()}
+    return {str(edition): read_member_patiently(ctx, url, member) for edition, (url, member) in ARCHIVE.items()}
 
 
 # ---- transform -------------------------------------------------------------------------------------------------
