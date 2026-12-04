@@ -102,7 +102,10 @@ function csvLines(path, member) {
   const fd = openSync(path, "r");
   const outer = locate(fd, 0, fstatSync(fd).size, (n) => n === member);
   let csv = outer;
-  if (outer.method === 0 && member.endsWith(".zip")) csv = locate(fd, outer.start, outer.csize, (n) => n.toLowerCase().endsWith(".csv"));
+  if (member.endsWith(".zip")) {
+    check(outer.method === 0, `${member} is a compressed inner ZIP (method ${outer.method}); this reader needs it stored`);
+    csv = locate(fd, outer.start, outer.csize, (n) => n.toLowerCase().endsWith(".csv"));
+  }
   closeSync(fd);
   check(csv.method === 8, `${csv.name}: compression method ${csv.method}`);
   const raw = createReadStream(path, { start: csv.start, end: csv.start + csv.csize - 1, highWaterMark: 1 << 22 });

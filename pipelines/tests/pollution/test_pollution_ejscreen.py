@@ -155,3 +155,35 @@ def test_collect_reads_every_edition():
     files = {url: _zip({member: _csv(int(e), [ROW])}) for e, (url, member) in ejscreen.ARCHIVE.items()}
     out = ejscreen.collect(RangeCtx(files))
     assert sorted(out) == [str(e) for e in ejscreen.ARCHIVE]
+
+
+def _as_big_zip64(outer: bytes) -> bytes:
+    """Python keeps the real 32-bit offset in the plain end record when it fits; a multi-GB archive has 0xFFFFFFFF
+    there, which sends readers to the zip64 record. Write that, as the real archives have it."""
+    b = bytearray(outer)
+    at = b.rfind(b"PK\x05\x06")
+    b[at + 16 : at + 20] = b"\xff\xff\xff\xff"
+    return bytes(b)
+
+
+def test_reads_a_zip64_archive(monkeypatch):
+    # The 2022-2024 archives are zip64. Lowering zipfile's limit makes it write zip64 offsets in the central
+    # directory and a zip64 end record for a small fixture, so both zip64 branches of the reader run.
+    monkeypatch.setattr(zipfile, "ZIP64_LIMIT", 64)
+    inner = _zip({"EJSCREEN_2024.csv": _csv(2024, [ROW])}, zipfile.ZIP_DEFLATED)
+    outer = _as_big_zip64(_zip({"2024/EJ.csv.zip": inner}))
+    monkeypatch.undo()
+    assert b"PK\x06\x06" in outer and b"PK\x06\x07" in outer
+    ctx = RangeCtx({"u": outer})
+    assert ejscreen.read_member(ctx, "u", "2024/EJ.csv.zip") == inner
+    assert ctx.requests == 5  # tail, zip64 end record, central directory, local header, data
+
+
+def test_zip64_without_a_locator_fails(monkeypatch):
+    monkeypatch.setattr(zipfile, "ZIP64_LIMIT", 64)
+    outer = bytearray(_as_big_zip64(_zip({"2024/EJ.csv": _csv(2024, [ROW])})))
+    monkeypatch.undo()
+    at = outer.rfind(b"PK\x06\x07")
+    outer[at : at + 4] = b"XXXX"
+    with pytest.raises(ValueError, match="zip64"):
+        ejscreen.read_member(RangeCtx({"u": bytes(outer)}), "u", "2024/EJ.csv")

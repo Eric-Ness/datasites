@@ -105,6 +105,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     for ref in _refs(args.dataset):
         try:
             contract = load_contract(ref)
+            if not contract.scheduled and "/" not in args.dataset:
+                skipped += 1
+                print(json.dumps({"dataset": ref, "outcome": "manual", "note": "run it by name: scheduled is false"}))
+                continue
             missing = [name for name in contract.requires_env if not os.environ.get(name)]
             if missing:
                 needs_credentials.append(ref)

@@ -13,6 +13,7 @@ check_every: P100Y               # published once: the archives are frozen, and 
 cadence: P100Y
 sla: P100Y                       # EPA withdrew EJScreen; no further edition is expected
 discontinued: true
+scheduled: false                 # never in the weekly site run: one build reads about 2 GB by range requests (over an hour); run it by name
 raw_archive_max_mb: 1            # the members are 66-1,100 MB; the whole archive ZIPs are kept apart (see the at-risk report)
 source:
   id: epa-ejscreen
@@ -40,19 +41,19 @@ schema:
   - { name: state, type: str, description: Two-letter state or territory abbreviation as EPA wrote it }
   - { name: population, type: int, nullable: true, description: Total population (ACS) in EPA's file }
   - { name: demographic_index, type: float, unit: percentile, nullable: true, description: "National percentile of the demographic index (VULEOPCT to 2022, DEMOGIDX_2 from 2023)" }
-  - { name: ej_pm25, type: float, unit: percentile, nullable: true, description: EJ index for particulate matter 2.5, national percentile }
-  - { name: ej_ozone, type: float, unit: percentile, nullable: true, description: EJ index for ozone, national percentile }
-  - { name: ej_diesel, type: float, unit: percentile, nullable: true, description: EJ index for diesel particulate matter, national percentile }
+  - { name: ej_pm25, type: float, unit: percentile, nullable: true, description: "EJ index for particulate matter 2.5, national percentile" }
+  - { name: ej_ozone, type: float, unit: percentile, nullable: true, description: "EJ index for ozone, national percentile" }
+  - { name: ej_diesel, type: float, unit: percentile, nullable: true, description: "EJ index for diesel particulate matter, national percentile" }
   - { name: ej_cancer, type: float, unit: percentile, nullable: true, description: "EJ index for air toxics cancer risk, national percentile (2015-2023)" }
   - { name: ej_respiratory, type: float, unit: percentile, nullable: true, description: "EJ index for air toxics respiratory hazard, national percentile (2015-2023)" }
   - { name: ej_toxic_air, type: float, unit: percentile, nullable: true, description: "EJ index for toxic releases to air (RSEI), national percentile (from 2023)" }
-  - { name: ej_traffic, type: float, unit: percentile, nullable: true, description: EJ index for traffic proximity, national percentile }
-  - { name: ej_lead_paint, type: float, unit: percentile, nullable: true, description: EJ index for lead paint (pre-1960 housing), national percentile }
-  - { name: ej_superfund, type: float, unit: percentile, nullable: true, description: EJ index for Superfund (NPL) site proximity, national percentile }
-  - { name: ej_rmp, type: float, unit: percentile, nullable: true, description: EJ index for risk management plan facility proximity, national percentile }
-  - { name: ej_hazardous_waste, type: float, unit: percentile, nullable: true, description: EJ index for hazardous waste (TSDF) proximity, national percentile }
+  - { name: ej_traffic, type: float, unit: percentile, nullable: true, description: "EJ index for traffic proximity, national percentile" }
+  - { name: ej_lead_paint, type: float, unit: percentile, nullable: true, description: "EJ index for lead paint (pre-1960 housing), national percentile" }
+  - { name: ej_superfund, type: float, unit: percentile, nullable: true, description: "EJ index for Superfund (NPL) site proximity, national percentile" }
+  - { name: ej_rmp, type: float, unit: percentile, nullable: true, description: "EJ index for risk management plan facility proximity, national percentile" }
+  - { name: ej_hazardous_waste, type: float, unit: percentile, nullable: true, description: "EJ index for hazardous waste (TSDF) proximity, national percentile" }
   - { name: ej_storage_tanks, type: float, unit: percentile, nullable: true, description: "EJ index for underground storage tanks, national percentile (from 2021)" }
-  - { name: ej_wastewater, type: float, unit: percentile, nullable: true, description: EJ index for wastewater discharge, national percentile }
+  - { name: ej_wastewater, type: float, unit: percentile, nullable: true, description: "EJ index for wastewater discharge, national percentile" }
   - { name: ej_no2, type: float, unit: percentile, nullable: true, description: "EJ index for nitrogen dioxide, national percentile (2024)" }
   - { name: ej_drinking_water, type: float, unit: percentile, nullable: true, description: "EJ index for drinking water noncompliance, national percentile (2024)" }
 checks:

@@ -94,8 +94,12 @@ def _central_directory(ctx, url: str) -> bytes:
     size, offset = struct.unpack_from("<II", tail, at + 12)
     if offset == 0xFFFFFFFF or size == 0xFFFFFFFF:
         loc = tail.rfind(b"PK\x06\x07", 0, at)
+        if loc < 0:
+            raise ValueError(f"EJScreen: {url} needs zip64 but has no zip64 locator")
         (eocd64,) = struct.unpack_from("<Q", tail, loc + 8)
         record = _range(ctx, url, eocd64, eocd64 + 55)
+        if record[:4] != b"PK\x06\x06":
+            raise ValueError(f"EJScreen: no zip64 end of central directory in {url}")
         size, offset = struct.unpack_from("<QQ", record, 40)
     return _range(ctx, url, offset, offset + size - 1)
 

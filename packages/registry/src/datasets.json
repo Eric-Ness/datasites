@@ -4347,21 +4347,21 @@
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for particulate matter 2.5"
+        "description": "EJ index for particulate matter 2.5, national percentile"
       },
       {
         "name": "ej_ozone",
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for ozone"
+        "description": "EJ index for ozone, national percentile"
       },
       {
         "name": "ej_diesel",
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for diesel particulate matter"
+        "description": "EJ index for diesel particulate matter, national percentile"
       },
       {
         "name": "ej_cancer",
@@ -4389,35 +4389,35 @@
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for traffic proximity"
+        "description": "EJ index for traffic proximity, national percentile"
       },
       {
         "name": "ej_lead_paint",
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for lead paint (pre-1960 housing)"
+        "description": "EJ index for lead paint (pre-1960 housing), national percentile"
       },
       {
         "name": "ej_superfund",
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for Superfund (NPL) site proximity"
+        "description": "EJ index for Superfund (NPL) site proximity, national percentile"
       },
       {
         "name": "ej_rmp",
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for risk management plan facility proximity"
+        "description": "EJ index for risk management plan facility proximity, national percentile"
       },
       {
         "name": "ej_hazardous_waste",
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for hazardous waste (TSDF) proximity"
+        "description": "EJ index for hazardous waste (TSDF) proximity, national percentile"
       },
       {
         "name": "ej_storage_tanks",
@@ -4431,7 +4431,7 @@
         "type": "float",
         "unit": "percentile",
         "nullable": true,
-        "description": "EJ index for wastewater discharge"
+        "description": "EJ index for wastewater discharge, national percentile"
       },
       {
         "name": "ej_no2",
