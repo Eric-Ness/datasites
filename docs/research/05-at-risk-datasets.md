@@ -5,21 +5,25 @@ terms. **[U]** means unconfirmed: a secondary source, a search excerpt, or an in
 and the per-file sizes are in [at-risk/inventory.json](at-risk/inventory.json).
 `node scripts/verify/at-risk.mjs` checks this report, and `--live` asks the sources again.
 
-**State of the work (4 December 2026):** nine of the ten datasets are downloaded to `D:/datasites-archive` on the owner's PC, and every
-file matches its recorded SHA-256 and size [V]. The Water Quality Portal is still downloading: on 4 December it was in Wisconsin (state 55)
-at 2019, with the six states and territories after it and a Montana retry to go [V, from its log]. Eight are also in the production R2
-archive: all but EJScreen and the Water Quality Portal, which need a local push with the owner's R2 keys [V, from the workflow logs;
-the copies were not read back]. The R2 ECHO snapshot was fetched separately from the one on D: and the
-two were not compared. Seven of the ten are published (table below), each checked value by value against the originals through the
-production API [V]. EJScreen and ECHO are held back: as tables they would add several GB to R2 per version (ECHO's facility table alone
-is about 720 MB as CSV, before per-state copies), which needs the owner's decision on storage. The reports' other claims date from
-2 December. Licence statements marked [U] still need the publisher's terms read before `commercial_ok` is set.
+**State of the work (4 December 2026):** all ten datasets are downloaded to `D:/datasites-archive` on the owner's PC [V]. The nine
+fixed downloads match their recorded SHA-256 and size [V]. The Water Quality Portal finished on 4 December: it holds every result the portal
+dates up to that day, in all 56 states and territories [V] (see its report). All ten are also in the production R2 archive. Eight were archived by
+GitHub workflows [V, from the workflow logs; those copies were not read back]. EJScreen and the Water Quality Portal were pushed from the
+owner's PC on 4 December and read back in full: every file matches its SHA-256 and size [V]. The R2
+ECHO snapshot was fetched separately from the one on D: and the two were not compared. Nine of the ten are published (table below), each
+checked value by value against the originals through the production API [V]. To keep storage down:
+- ECHO is published as the facilities with an enforcement or compliance record, plus the case table, refreshed monthly. The full 3.2 million
+  facilities are in the raw archive.
+- EJScreen is published once, as each edition's EJ index percentiles. The full files are in the raw archive.
+
+The Water Quality Portal is preserved but not published. The reports' other claims date from 2 December. Licence statements marked [U]
+still need the publisher's terms read before `commercial_ok` is set.
 
 ## Held
 
 | Dataset | Files | Bytes | In R2 production |
 |---|---|---|---|
-| EPA EJScreen | 13 | 24,755,306,787 | no |
+| EPA EJScreen | 13 | 24,755,306,787 | yes (read back) |
 | CDC EJI | 10 | 262,730,750 | yes |
 | EPA TRI | 77 | 4,759,623,507 | yes |
 | EPA ECHO | 44 | 16,930,207,537 | yes (own snapshot) |
@@ -27,7 +31,7 @@ is about 720 MB as CSV, before per-state copies), which needs the owner's decisi
 | NOAA Billion-Dollar Disasters | 71 | 6,777,172 | yes |
 | USDA food security | 69 | 666,380,957 | yes |
 | Embassy air quality | 6,841 | 896,034,418 | yes |
-| Water Quality Portal | downloading | | no |
+| Water Quality Portal | 3,986 | 32,716,322,045 | yes (read back) |
 | FEMA Future Risk Index | 4 | 8,328,300 | yes |
 
 ## Published
@@ -37,17 +41,20 @@ publisher released them; `derived` values are computed here from the publisher's
 
 | Dataset | API dataset | Version | Contents | Label |
 |---|---|---|---|---|
+| EPA EJScreen | `pollutiondata/ejscreen-block-groups` | 2026-12-04.52381738e5 | 2,268,720 block-group rows, 10 editions, 2015-2024 (EJ index percentiles) | original |
 | CDC/ATSDR Environmental Justice Index | `pollutiondata/environmental-justice-index` | 2026-12-04.3318dd4ed2 | 157,521 tracts (2022 and 2024 editions) | original |
 | EPA Toxics Release Inventory | `pollutiondata/toxic-releases` | 2026-12-02.025d558ea1 | release totals by county, state and nation, 1987-2024 | derived |
 | CDC/ATSDR Social Vulnerability Index | `healthdata/svi-county` | 2026-12-04.1e885d54a8 | 21,997 county rows, 7 editions | original |
 | CDC/ATSDR Social Vulnerability Index | `healthdata/svi-tract` | 2026-12-04.0682cdad7d | 525,668 tract rows, 7 editions | original |
 | NOAA Billion-Dollar Weather and Climate Disasters | `climatedata/billion-dollar-disasters` | 2026-12-03.796e7a75e6 | 22 releases, 1980-2024 | original |
 | USDA Household Food Security (CPS Food Security Supplement) | `healthdata/food-insecurity` | 2026-12-04.b7e2ce926d | 24 national years, 2001-2024 | original |
-| USDA Household Food Security (CPS Food Security Supplement) | `healthdata/food-insecurity-states` | 2026-12-04.ea4d964908 | 1,456 state and national rows, 2010-2024 | derived |
+| USDA Household Food Security (CPS Food Security Supplement) | `healthdata/food-insecurity-states` | 2026-12-04.9db3dc6bb3 | 2,288 state and national rows, 2001-2024 | derived |
 | US embassy and consulate air quality (State Department, via AirNow) | `airdata/embassy-daily` | 2026-12-04.e7e01a363a | daily values at 88 posts, 2008-2026 | derived |
 | FEMA Future Risk Index | `climatedata/future-risk-index` | 2026-12-04.fcdb0b2ab5 | 119,547 rows: 3,231 counties x 37 hazard projections | original |
+| EPA Enforcement and Compliance History Online | `pollutiondata/echo-facilities` | 2026-12-04.8afaa28025 | 338,715 facilities with an enforcement or compliance record | original |
+| EPA Enforcement and Compliance History Online | `pollutiondata/echo-cases` | 2026-12-04.46a8b3494e | 137,259 civil enforcement cases, fiscal years 1971-2027 | derived |
 
-Not published yet: EJScreen, ECHO and the Water Quality Portal (see State of the work).
+ECHO facilities are a filtered subset with values as EPA published them. ECHO cases join EPA's case files into one row per case, leaving out defendant names. Not published: the Water Quality Portal (about 449 million results; preserved, not served as tables).
 
 ## Summary
 
@@ -61,7 +68,7 @@ Sizes here are the 2 December estimates; what is held is above.
 | EPA ECHO | Available, 44 files [V] | pollutiondata | 16.9 GB a snapshot | Files overwritten weekly; no dated history |
 | CDC SVI | Available, 7 editions [V] | healthdata | 0.8 GB | Files changed after publication |
 | NOAA Billion-Dollar Disasters | Frozen at 2024; 21 releases archived [V] | climatedata | about 10 MB | No successor we may copy |
-| USDA food security | Ended after 2024 [U]; files still up [V] | healthdata | about 0.6 GB | 1995-2009 not located |
+| USDA food security | Ended after 2024 [U]; files still up [V] | healthdata | about 0.6 GB | 1995-2009 only from NBER's copies |
 | Embassy air quality | 89 folders, some still updating [V] | airdata | 0.9 GB | Feed has shrunk by most of its posts |
 | Water Quality Portal | Available [V] | waterdata | about 37 GB zipped (extrapolated) | Legacy profile lacks new USGS data |
 | FEMA Future Risk Index | One archived workbook [V]; FEMA refuses our client [V] | climatedata | 4 MB | Single custodian |
@@ -105,7 +112,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** stream the ten ZIPs from Zenodo and check MD5, then compare members with Wayback captures. 24.8 GB; the CSVs alone would be a small fraction of it, since the geodatabases dominate [U].
 - **Quality and verification:** Zenodo and Internet Archive MD5s match for the nine years both have [V], so the archive.org copy (faster) is fetched and checked against Zenodo; all ten yearly ZIPs held here match Zenodo's MD5s [V]. Contents not opened. Variables and formulas change between years (demographic index, supplemental indexes in 2022), so years must not be joined as one series without the column files [U].
 - **License:** EPA work, public domain in origin [U]; Zenodo labels its deposit CC BY 4.0 and Dataverse CC0 [V]. Credit the depositor either way.
-- **Integration and open issues:** `table` per year at tract level, plus original files. Block-group CSVs exceed what the table API serves, so publish them as downloads. Waits on the preservation store.
+- **Integration and open issues:** published once (PR 82) as each edition's 15 EJ index percentiles by block group, read by HTTP range requests from the archive.org and Zenodo ZIPs with each member's CRC-32 checked [V]. The ten editions use three column layouts, mapped to one schema; indexes an edition lacks are empty. Every value equals EPA's national CSVs in the ten ZIPs on D: (`scripts/verify/ejscreen.mjs`, through the production API) [V]. The full files stay in the archive only.
 
 <a id="eji"></a>
 ### 2. CDC/ATSDR Environmental Justice Index
@@ -167,11 +174,11 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 
 - **Sources:** ERS pages and chart workbooks [V]; Census CPS December supplement microdata [V].
 - **Availability:** files up [V]. USDA ended the report and the supplement in September 2025, and December 2025 was not fielded [U]. ERS still describes the survey as annual [V].
-- **Coverage and gaps:** microdata listed for 2010-2024 [V]; the 2025 folder has none [V]. 1995-2009 not located at Census [U]: year pages answer but list only newer files, and the guessed file names 404 [V]. NBER, ICPSR and IPUMS not checked [U].
+- **Coverage and gaps:** microdata listed for 2010-2024 [V]; the 2025 folder has none [V]. 1995-2009 not located at Census [U]: year pages answer but list only newer files, and the guessed file names 404 [V]. NBER hosts all of 1995-2009 (16 files: April 1995, September 1996, April 1997, August 1998, April 1999, September 2000, April and December 2001, then December 2002-2009), with documentation and programs [V, 4 December]. These are staged at `D:/datasites-archive/food-security-1995-2009` (108 files, 282,342,176 bytes, every ZIP's CRC checked) [V]. Whether NBER's copies are unaltered from Census's is unconfirmed [U]. ICPSR also lists some years [U], behind a login.
 - **Acquisition and storage:** conditional GETs, about 0.6 GB for 2010-2024 with replicate weights (estimate from listings).
 - **Quality and verification:** recompute a published national rate from microdata and compare it with ERS's workbook before publishing any derived table. Survey methods changed in the early years [U].
 - **License:** US federal work [U]. IPUMS copies cannot be redistributed freely [U], so do not use them. Publish aggregates; keep household records as the public-use originals only.
-- **Integration and open issues:** ERS series as published (`original`), and state rates computed from microdata (`derived`), on healthdata. Locating 1995-2009 is open.
+- **Integration and open issues:** ERS series as published (`original`), and state rates computed from microdata (`derived`), on healthdata. December 2001-2009 are now derived from NBER's copies (PR 83), read in CI from the R2 archive because NBER answers GitHub's runners with 403 [V]. There are no margins of error for those years, since no replicate weights were released [V]. Pooled 2007-2009 equals ERS's printed state table in all 52 rows [V]; 2001-2003 and 2004-2006 come within 0.17 points of ERS's printed averages, cause unknown [U]. The 1995-2000 and April 2001 supplements stay archived only: they were fielded in other months with a different screen, and ERS's series starts in 2001.
 
 <a id="embassy-air"></a>
 ### 8. US embassy and consulate air quality
@@ -193,7 +200,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** by state and year with pauses. About 37 GB zipped and 410 GB as CSV, extrapolated from one county-year [U]. EPA says the system is past its design capacity [V], so a full pull takes many days of polite requests. `datasites_core.wqp` collects it one request at a time.
 - **Quality and verification:** check each chunk against the portal's result-count header. Units, fractions and detection limits vary by provider, so do not harmonize silently.
 - **License:** federal data are public domain [U]; records come from more than 400 organizations, so per-organization terms need checking.
-- **Integration and open issues:** the owner chose everything (2026-12-02). How much to serve as tables, beyond the preserved originals, is open.
+- **Integration and open issues:** the owner chose everything (2026-12-02). **Acquired 2-4 December** [V]: 3,986 files, 32,716,322,045 bytes. Each state was split into date windows, each ZIP's rows were counted after its CRC was read through, and the rows were reconciled with the portal's result-count header. The archive holds 448,985,465 of the portal's 449,003,811 results. In every state the portal's count of results dated 1800-01-01 to 2026-12-04 equals what is held. The other 18,346 are 588 future-dated and 17,758 that no date filter matches (undated, or before 1800), counted per state on 4 December [V]. A Montana 2026 window that failed on 3 December was fetched on 4 December [V]. Not yet in R2 production. How much to serve as tables is open.
 
 <a id="future-risk-index"></a>
 ### 10. FEMA Future Risk Index
@@ -222,9 +229,6 @@ post-2024 events.
 
 ## Not acquired, and why
 
-The Water Quality Portal is still downloading; 35 of 56 states and territories were done on 3 December, one window failed (Montana,
-2026) and 14,184 results in seven other states fell in no date window and are to be classified. EJScreen, TRI and embassy air quality are
-not in R2 production yet. Beyond that, 1995-2009 food
-security microdata (not located), post-2024 billion-dollar events (terms), FEMA's own pages (403), USGS's blog (403), usda.gov's
+Everything held on D: is also in R2 production. Not obtained: post-2024 billion-dollar events (terms), FEMA's own pages (403), USGS's blog (403), usda.gov's
 announcement (403), DataLumos (403) and the University of Chicago's EJI files (metadata-only) were not obtained. Refused hosts were not
 retried with another User-Agent.

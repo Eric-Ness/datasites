@@ -51,7 +51,7 @@ if (process.argv.includes("--negative-control")) {
   bad.datasets[2].claims[0].label = "probably";
   bad.datasets[3].files[0].bytes += 1;
   bad.datasets[0].acquired.files += 1;
-  delete bad.datasets[8].acquired.reason;
+  bad.datasets[8].acquired = { complete: false }; // incomplete, with no reason given
   bad.datasets[1].published[0].version = "2026-12-04.0000000000";
   const caught = problems(bad, report.replaceAll("- **License:**", "- **Terms:**"));
   for (const want of ["tri: unlabelled claim", "echo: files add to", "ejscreen: the report's held table", "wqp: not acquired and no reason", "wqp: report lacks \"License\"", "eji: the report's published table"]) {
