@@ -6,6 +6,7 @@ name: ingest-air
 #     then ~2 min of transform and file building), ~13 min for a first build that downloads everything.
 #     Once a day is plenty: AirNow's daily file for a date settles about a day later.
 #   - county-aqi-annual is a few 304s except after EPA's twice-yearly AirData release.
+#   - embassy-daily checks about 722 yearly files once a week; its first run downloads 485 MB, so dispatch it on its own.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 

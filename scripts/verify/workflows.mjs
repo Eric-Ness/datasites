@@ -67,7 +67,7 @@ const runsPerDay = (cron) => {
 // when a site gains a dataset or a schedule changes. Water assumes USGS_WATERDATA_API_KEY: keyless, the anonymous
 // rate limit can stretch a run to its 60-minute timeout, which alone would use most of the free plan.
 const MINUTES_PER_RUN = {
-  "ingest-air.yml": 7, // 389 s: AirNow days and the AirData yearly file
+  "ingest-air.yml": 8, // 389 s: AirNow days and the AirData yearly file; plus ~6 min a week for 722 embassy files (estimate)
   "ingest-carbon.yml": 5, // 268 s
   "ingest-climate.yml": 7, // 342 s, including the weekly world-capitals pass
   "ingest-economic.yml": 2, // 26 s with QCEW unreachable; the LAUS county file is 337 MB on days it changes
