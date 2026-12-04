@@ -1,0 +1,78 @@
+id: ejscreen-block-groups
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: EPA EJScreen EJ index percentiles by block group, 2015-2024
+description: >-
+  The national percentiles of EPA EJScreen's environmental justice indexes for every census block group, from each of
+  the ten annual editions (2015 to 2024): PM2.5, ozone, diesel, air toxics cancer and respiratory risk, toxic releases
+  to air, traffic, lead paint, Superfund, risk management plan and hazardous waste sites, underground storage tanks,
+  wastewater, nitrogen dioxide and drinking water, beside population and the demographic index percentile. EPA took
+  EJScreen offline in February 2025; these come from the national CSVs as archived publicly.
+pipeline: datasites_pollution.ejscreen
+check_every: P100Y               # published once: the archives are frozen, and a check re-reads about 2 GB by range requests
+cadence: P100Y
+sla: P100Y                       # EPA withdrew EJScreen; no further edition is expected
+discontinued: true
+raw_archive_max_mb: 1            # the members are 66-1,100 MB; the whole archive ZIPs are kept apart (see the at-risk report)
+source:
+  id: epa-ejscreen
+  name: EPA EJScreen national block-group CSVs, 2015-2024, archived at the Internet Archive (fed-archive-epa-combined-2026) and Zenodo (record 14767363, the 2019 edition)
+  publisher: US Environmental Protection Agency
+  url: https://archive.org/details/fed-archive-epa-combined-2026
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of a US federal agency (17 USC 105)
+  attribution: >-
+    US Environmental Protection Agency, EJScreen national block-group data, 2015-2024 editions, as archived at
+    https://archive.org/details/fed-archive-epa-combined-2026 and https://zenodo.org/records/14767363.
+key: [block_group, edition]
+partition: state
+# Read with care:
+# - Editions are snapshots, not a time series: EPA changed indicators, data years, geography (2010 block groups through
+#   the 2021 edition, 2020 block groups from 2022) and methods between editions.
+# - An index is null in editions without that indicator, and where EPA left it blank ("NA", "None" or empty).
+# - From 2022, ids for American Samoa, Guam, the Northern Mariana Islands and the Virgin Islands are 7 or 10 digits.
+# - Percentiles are national, among block groups, as EPA computed them; 2015-2021 keep EPA's decimals.
+# - The archived ZIPs were made by others; that their members are unaltered from EPA's files is unconfirmed. Each member
+#   is checked against its archive's CRC-32.
+schema:
+  - { name: block_group, type: str, description: "Census block group FIPS code (12 digits; island areas 7 or 10 from 2022)" }
+  - { name: edition, type: int, description: "EJScreen edition year (the year EPA released it)" }
+  - { name: state, type: str, description: Two-letter state or territory abbreviation as EPA wrote it }
+  - { name: population, type: int, nullable: true, description: Total population (ACS) in EPA's file }
+  - { name: demographic_index, type: float, unit: percentile, nullable: true, description: "National percentile of the demographic index (VULEOPCT to 2022, DEMOGIDX_2 from 2023)" }
+  - { name: ej_pm25, type: float, unit: percentile, nullable: true, description: EJ index for particulate matter 2.5, national percentile }
+  - { name: ej_ozone, type: float, unit: percentile, nullable: true, description: EJ index for ozone, national percentile }
+  - { name: ej_diesel, type: float, unit: percentile, nullable: true, description: EJ index for diesel particulate matter, national percentile }
+  - { name: ej_cancer, type: float, unit: percentile, nullable: true, description: "EJ index for air toxics cancer risk, national percentile (2015-2023)" }
+  - { name: ej_respiratory, type: float, unit: percentile, nullable: true, description: "EJ index for air toxics respiratory hazard, national percentile (2015-2023)" }
+  - { name: ej_toxic_air, type: float, unit: percentile, nullable: true, description: "EJ index for toxic releases to air (RSEI), national percentile (from 2023)" }
+  - { name: ej_traffic, type: float, unit: percentile, nullable: true, description: EJ index for traffic proximity, national percentile }
+  - { name: ej_lead_paint, type: float, unit: percentile, nullable: true, description: EJ index for lead paint (pre-1960 housing), national percentile }
+  - { name: ej_superfund, type: float, unit: percentile, nullable: true, description: EJ index for Superfund (NPL) site proximity, national percentile }
+  - { name: ej_rmp, type: float, unit: percentile, nullable: true, description: EJ index for risk management plan facility proximity, national percentile }
+  - { name: ej_hazardous_waste, type: float, unit: percentile, nullable: true, description: EJ index for hazardous waste (TSDF) proximity, national percentile }
+  - { name: ej_storage_tanks, type: float, unit: percentile, nullable: true, description: "EJ index for underground storage tanks, national percentile (from 2021)" }
+  - { name: ej_wastewater, type: float, unit: percentile, nullable: true, description: EJ index for wastewater discharge, national percentile }
+  - { name: ej_no2, type: float, unit: percentile, nullable: true, description: "EJ index for nitrogen dioxide, national percentile (2024)" }
+  - { name: ej_drinking_water, type: float, unit: percentile, nullable: true, description: "EJ index for drinking water noncompliance, national percentile (2024)" }
+checks:
+  min_rows: 2250000
+  rows_min_ratio: 1
+  ranges:
+    demographic_index: [0, 100]
+    ej_pm25: [0, 100]
+    ej_ozone: [0, 100]
+    ej_diesel: [0, 100]
+    ej_cancer: [0, 100]
+    ej_respiratory: [0, 100]
+    ej_toxic_air: [0, 100]
+    ej_traffic: [0, 100]
+    ej_lead_paint: [0, 100]
+    ej_superfund: [0, 100]
+    ej_rmp: [0, 100]
+    ej_hazardous_waste: [0, 100]
+    ej_storage_tanks: [0, 100]
+    ej_wastewater: [0, 100]
+    ej_no2: [0, 100]
+    ej_drinking_water: [0, 100]
+  newest_not_older: false

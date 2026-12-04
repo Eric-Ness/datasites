@@ -1,0 +1,157 @@
+"""ejscreen-block-groups: range reads of one member of an archive ZIP, and the three column layouts of EPA's CSVs.
+
+Fixture ZIPs are built here: an "archive" holding an inner ZIP (stored, as on the Internet Archive) or a deflated CSV
+(as 2017 is), served by a fake context that answers HTTP range requests from bytes.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+import zipfile
+
+import pytest
+
+from datasites_core.contracts import load_contract
+from datasites_core.validate import validate
+from datasites_pollution import ejscreen
+
+
+class RangeCtx:
+    def __init__(self, files: dict[str, bytes], honor: bool = True):
+        self.files, self.honor, self.requests = files, honor, 0
+
+    def get(self, url, *, params=None, headers=None, timeout=120):
+        self.requests += 1
+        body = self.files[url]
+        if not self.honor:
+            return body
+        a, b = re.match(r"bytes=(-?\d+)-?(\d*)", headers["Range"]).groups()
+        a = int(a)
+        return body[a:] if a < 0 else body[a : int(b) + 1 if b else None]
+
+
+def _zip(members: dict[str, bytes], method=zipfile.ZIP_STORED) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", method) as z:
+        z.writestr("readme.txt", "padding before the member")
+        for name, body in members.items():
+            z.writestr(name, body)
+    return buf.getvalue()
+
+
+def _absent(edition: int) -> set[str]:
+    """Columns EPA's file for that edition does not have (as the probe of the real files found)."""
+    if edition == 2024:
+        return {"ej_cancer", "ej_respiratory"}
+    if edition == 2023:
+        return {"ej_no2", "ej_drinking_water"}
+    return {"ej_toxic_air", "ej_no2", "ej_drinking_water"} | ({"ej_storage_tanks"} if edition < 2021 else set())
+
+
+def _csv(edition: int, rows: list[dict[str, str]], bom: bool = False) -> bytes:
+    cols = {o: c for o, c in ejscreen.source_columns(edition).items() if o not in _absent(edition)}
+    header = ["OBJECTID", *cols.values(), "EXTRA"]
+    lines = [",".join(header)]
+    for i, row in enumerate(rows):
+        lines.append(",".join([str(i + 1), *[row.get(o, "") for o in cols], "x"]))
+    text = "\n".join(lines) + "\n"
+    return (b"\xef\xbb\xbf" if bom else b"") + text.encode()
+
+
+ROW = {"block_group": "010010201001", "state": "AL", "population": "676", "demographic_index": "27.1991395138",
+       "ej_pm25": "43.1816682334", "ej_traffic": "None", "ej_wastewater": "32.7"}  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def small(monkeypatch):
+    monkeypatch.setattr(ejscreen, "MIN_ROWS", {e: 1 for e in ejscreen.ARCHIVE})
+
+
+def test_reads_a_stored_inner_zip_by_range():
+    inner = _zip({"EJSCREEN_V3.csv": _csv(2016, [ROW])}, zipfile.ZIP_DEFLATED)
+    outer = _zip({"2016/EJ.csv.zip": inner})
+    ctx = RangeCtx({"u": outer})
+    assert ejscreen.read_member(ctx, "u", "2016/EJ.csv.zip") == inner
+    assert ctx.requests == 4  # tail, central directory, local header, data
+
+
+def test_reads_a_deflated_csv_by_range():
+    body = _csv(2017, [ROW])
+    outer = _zip({"2017/EJ.csv": body}, zipfile.ZIP_DEFLATED)
+    assert ejscreen.read_member(RangeCtx({"u": outer}), "u", "2017/EJ.csv") == body
+
+
+def test_a_corrupt_member_fails_its_crc():
+    body = _csv(2017, [ROW])
+    outer = bytearray(_zip({"2017/EJ.csv": body}))
+    at = outer.index(b"010010201001", outer.index(b"2017/EJ.csv"))
+    outer[at] = ord("9")
+    with pytest.raises(ValueError, match="CRC-32"):
+        ejscreen.read_member(RangeCtx({"u": bytes(outer)}), "u", "2017/EJ.csv")
+
+
+def test_a_server_that_ignores_ranges_fails():
+    outer = _zip({"2017/EJ.csv": _csv(2017, [ROW])})
+    with pytest.raises(ValueError, match="range requests"):
+        ejscreen.read_member(RangeCtx({"u": outer}, honor=False), "u", "2017/EJ.csv")
+
+
+def test_missing_member_fails():
+    with pytest.raises(ValueError, match="not in the archive"):
+        ejscreen.read_member(RangeCtx({"u": _zip({"a.csv": b"x"})}), "u", "b.csv")
+
+
+def test_layouts_map_to_one_schema():
+    r2015 = dict(ROW, block_group="010479573004", ej_diesel="NA")
+    out2015 = ejscreen.read_edition(2015, _zip({"EJSCREEN_20150505.csv": _csv(2015, [r2015])}))
+    out2016 = ejscreen.read_edition(2016, _zip({"x.csv": _csv(2016, [ROW])}))
+    out2024 = ejscreen.read_edition(2024, _zip({"x.csv": _csv(2024, [dict(ROW, ej_no2="45", ej_cancer="9")], bom=True)}))
+    for out in (out2015, out2016, out2024):
+        assert out.columns == ejscreen.COLUMNS
+    a = out2015.row(0, named=True)
+    assert a["edition"] == 2015 and a["block_group"] == "010479573004" and a["ej_diesel"] is None
+    assert a["ej_storage_tanks"] is None  # not in 2015's layout
+    b = out2016.row(0, named=True)
+    assert b["population"] == 676 and b["demographic_index"] == 27.1991395138 and b["ej_traffic"] is None
+    assert b["ej_wastewater"] == 32.7
+    c = out2024.row(0, named=True)
+    assert c["block_group"] == "010010201001" and c["ej_no2"] == 45 and c["ej_cancer"] is None  # 2024 has no cancer
+
+
+def test_a_plain_csv_body_is_read():
+    out = ejscreen.read_edition(2017, _csv(2017, [ROW]))
+    assert out["block_group"].to_list() == ["010010201001"]
+
+
+def test_repeated_block_groups_fail():
+    with pytest.raises(ValueError, match="repeated"):
+        ejscreen.read_edition(2016, _csv(2016, [ROW, ROW]))
+
+
+def test_fractional_population_fails():
+    with pytest.raises(ValueError, match="not whole"):
+        ejscreen.read_edition(2016, _csv(2016, [dict(ROW, population="676.5")]))
+
+
+def test_missing_columns_fail():
+    body = b"ID,ST_ABBREV\n010010201001,AL\n"
+    with pytest.raises(ValueError, match="columns are missing"):
+        ejscreen.read_edition(2016, body)
+
+
+def test_transform_needs_every_edition_and_passes_the_contract():
+    raw = {str(e): _csv(e, [dict(ROW, block_group=f"0100102010{e % 100:02d}")]) for e in ejscreen.ARCHIVE}
+    out = ejscreen.transform(raw)
+    assert len(out) == 10 and out["edition"].to_list() == sorted(ejscreen.ARCHIVE)
+    report = validate(load_contract("pollutiondata/ejscreen-block-groups"), out, None)
+    assert [e for e in report.errors if "rows" not in e] == []
+    del raw["2019"]
+    with pytest.raises(ValueError, match="editions"):
+        ejscreen.transform(raw)
+
+
+def test_collect_reads_every_edition():
+    files = {url: _zip({member: _csv(int(e), [ROW])}) for e, (url, member) in ejscreen.ARCHIVE.items()}
+    out = ejscreen.collect(RangeCtx(files))
+    assert sorted(out) == [str(e) for e in ejscreen.ARCHIVE]
