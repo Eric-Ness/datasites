@@ -1,0 +1,59 @@
+id: future-risk-index
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: FEMA Future Risk Index by county (December 2024)
+description: >-
+  FEMA's Future Risk Index, the National Risk Index's projections of how coastal flooding, drought, extreme heat,
+  hurricane and wildfire risk change for every US county by mid- and late century under lower and higher global
+  warming: hazard multipliers, projected risk scores and ratings beside each hazard's current expected annual loss and
+  risk. FEMA took the index offline in February 2025; this is the December 2024 master datasheet as archived publicly.
+pipeline: datasites_climate.future_risk_index
+check_every: P30D                # one conditional request to the archive
+cadence: P100Y
+sla: P100Y                       # FEMA withdrew the index; no further release is expected
+discontinued: true
+source:
+  id: fema-future-risk-index
+  name: FEMA National Risk Index Future Risk master datasheet (12052024), archived at github.com/fulton-ring/nri-future-risk
+  publisher: Federal Emergency Management Agency
+  url: https://github.com/fulton-ring/nri-future-risk
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of a US federal agency (17 USC 105); the archive is released under the Unlicense
+  attribution: >-
+    Federal Emergency Management Agency, National Risk Index Future Risk master datasheet, December 2024 (version 1.0.0),
+    as archived at https://github.com/fulton-ring/nri-future-risk.
+key: [county, hazard, model, projection]
+partition: state
+# Read with care:
+# - The workbook comes from one public archive; FEMA's pages refused this client, so whether it is unaltered from FEMA's
+#   copy is unconfirmed. Values are as that workbook has them.
+# - "current" rows carry the National Risk Index's own values (expected annual loss, risk value, score and ratings);
+#   projection rows carry the hazard multiplier and projected score and ratings. Columns that do not apply are null.
+# - Extreme heat is projected with four models (LOCA and NEX-GDDP at the 95th and 99th percentile); the other hazards and
+#   every current row have model "standard".
+# - Ratings are text as FEMA wrote them; their dollar or multiplier bands differ by hazard and projection.
+# - Scores are percentiles among counties, so they compare counties within one hazard and projection.
+schema:
+  - { name: county, type: str, description: 5-digit state and county FIPS code }
+  - { name: hazard, type: str, description: "coastal-flooding, drought, extreme-heat, hurricane or wildfire" }
+  - { name: model, type: str, description: "loca-95th, loca-99th, nex-95th or nex-99th for extreme heat projections; standard otherwise" }
+  - { name: projection, type: str, description: "current, or mid-century-lower, mid-century-higher, late-century-lower, late-century-higher (period and warming level)" }
+  - { name: state, type: str, description: Two-letter state abbreviation }
+  - { name: county_name, type: str, description: County name as FEMA wrote it }
+  - { name: expected_annual_loss, type: float, unit: USD, nullable: true, description: "Current rows: expected annual loss to buildings, population and agriculture (EALT)" }
+  - { name: risk_value, type: float, unit: USD, nullable: true, description: "Current rows: hazard type risk index value (RISKV)" }
+  - { name: risk_score, type: float, unit: percentile, nullable: true, description: "Risk index score (RISKS), or projected risk index score (PRISKS)" }
+  - { name: risk_rating, type: str, nullable: true, description: "Risk index rating (RISKR), or projected risk rating (PRISKR)" }
+  - { name: annual_loss_rating, type: str, nullable: true, description: "Expected annual loss rating (EALR), or projected annual loss rating (PALR), with FEMA's band" }
+  - { name: hazard_multiplier, type: float, unit: ratio, nullable: true, description: "Projection rows: projected change in the hazard's frequency or intensity, as a multiple of today (HM)" }
+  - { name: change_rating, type: str, nullable: true, description: "Projection rows: rating of the hazard multiplier (DELTAR), with FEMA's band" }
+  - { name: status, type: str, description: "Always original: values as the archived workbook has them" }
+  - { name: source_url, type: str, description: The archived workbook }
+checks:
+  min_rows: 119000
+  rows_min_ratio: 1
+  ranges:
+    risk_score: [0, 100]
+    hazard_multiplier: [0, 1000]
+    expected_annual_loss: [0, 1.0e+12]
+  newest_not_older: false
