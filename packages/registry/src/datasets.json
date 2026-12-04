@@ -2468,6 +2468,151 @@
   },
   {
     "site": "healthdata",
+    "id": "food-insecurity-states",
+    "kind": "series",
+    "title": "Household food insecurity by state, 2010-2024 (derived from Census survey microdata)",
+    "description": "The share of households that were food insecure, and that had very low food security, in every state and the US, computed from the Census Bureau's December Current Population Survey Food Security Supplement the way USDA ERS computes it, with 90 percent margins of error: each year alone, and pooled over three years as ERS publishes state rates. For 2022-2024 the results equal ERS's published state table to every digit. USDA ended the survey after 2024.",
+    "cadence": "P1Y",
+    "check_every": "P30D",
+    "sla": "P100Y",
+    "discontinued": true,
+    "needs_credentials": false,
+    "source": {
+      "name": "U.S. Census Bureau, Current Population Survey Food Security Supplement, December 2010-2024 (public use and replicate weight files)",
+      "publisher": "U.S. Census Bureau, for USDA Economic Research Service",
+      "url": "https://www.census.gov/data/datasets/time-series/demo/cps/cps-supp_cps-repwgt/cps-food-security.html",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "Derived by datasites from the U.S. Census Bureau's Current Population Survey Food Security Supplement, December 2010-2024, public use and replicate weight files, following USDA ERS's method."
+    },
+    "series": {
+      "annual": "One December survey",
+      "three-year": "Three December surveys pooled (ERS's method for state rates), dated by the last year"
+    },
+    "locations": {
+      "explicit": {
+        "usa": "United States"
+      },
+      "registry": [
+        "us-state"
+      ]
+    },
+    "schema": [
+      {
+        "name": "date",
+        "type": "year",
+        "unit": null,
+        "nullable": false,
+        "description": "Year of the December survey (the last of three for three-year)"
+      },
+      {
+        "name": "first_year",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "First survey year in the estimate (date - 2 for three-year)"
+      },
+      {
+        "name": "households",
+        "type": "int",
+        "unit": "households",
+        "nullable": false,
+        "description": "Weighted households with a food security status"
+      },
+      {
+        "name": "interviewed",
+        "type": "int",
+        "unit": "households",
+        "nullable": false,
+        "description": "Households interviewed with a food security status (all pooled years)"
+      },
+      {
+        "name": "food_insecure",
+        "type": "float",
+        "unit": "%",
+        "nullable": false,
+        "description": "Percent of households food insecure (low or very low food security)"
+      },
+      {
+        "name": "food_insecure_moe",
+        "type": "float",
+        "unit": "percentage points",
+        "nullable": false,
+        "description": "90 percent margin of error of food_insecure"
+      },
+      {
+        "name": "very_low",
+        "type": "float",
+        "unit": "%",
+        "nullable": false,
+        "description": "Percent of households with very low food security"
+      },
+      {
+        "name": "very_low_moe",
+        "type": "float",
+        "unit": "percentage points",
+        "nullable": false,
+        "description": "90 percent margin of error of very_low"
+      }
+    ],
+    "key": [],
+    "partition": null
+  },
+  {
+    "site": "healthdata",
+    "id": "food-insecurity",
+    "kind": "series",
+    "title": "Household food insecurity in the US, 2001-2024 (USDA ERS)",
+    "description": "USDA ERS's share of US households that were food insecure (low or very low food security) and that had very low food security at some time during the year, each year from 2001 to 2024, as ERS published them. USDA ended the report and its survey after 2024.",
+    "cadence": "P1Y",
+    "check_every": "P30D",
+    "sla": "P100Y",
+    "discontinued": true,
+    "needs_credentials": false,
+    "source": {
+      "name": "USDA ERS, Food Security in the U.S., key statistics and graphics (trends.xlsx)",
+      "publisher": "USDA Economic Research Service",
+      "url": "https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/key-statistics-graphics",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "USDA Economic Research Service, using data from the U.S. Census Bureau's Current Population Survey Food Security Supplements, https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/."
+    },
+    "series": {
+      "households": "Percent of US households"
+    },
+    "locations": {
+      "explicit": {
+        "usa": "United States"
+      }
+    },
+    "schema": [
+      {
+        "name": "date",
+        "type": "year",
+        "unit": null,
+        "nullable": false,
+        "description": "Year of the December survey"
+      },
+      {
+        "name": "food_insecure",
+        "type": "float",
+        "unit": "%",
+        "nullable": false,
+        "description": "Percent of households food insecure (low or very low food security)"
+      },
+      {
+        "name": "very_low",
+        "type": "float",
+        "unit": "%",
+        "nullable": false,
+        "description": "Percent of households with very low food security"
+      }
+    ],
+    "key": [],
+    "partition": null
+  },
+  {
+    "site": "healthdata",
     "id": "kindergarten-vaccination",
     "kind": "series",
     "title": "Kindergarten vaccination and exemptions by state",
