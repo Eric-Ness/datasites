@@ -2748,6 +2748,225 @@
   },
   {
     "site": "healthdata",
+    "id": "svi-county",
+    "kind": "series",
+    "title": "Social Vulnerability Index by county (CDC/ATSDR)",
+    "description": "CDC and ATSDR's Social Vulnerability Index for every US county in each edition from 2000 to 2022: the overall rank and the four theme ranks (socioeconomic status, household characteristics, racial and ethnic minority status, housing type and transportation), as percentile ranks from 0 to 1, as CDC published them. Ranks compare counties within an edition, not years.",
+    "cadence": "P2Y",
+    "check_every": "P7D",
+    "sla": "P4Y",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "CDC/ATSDR Social Vulnerability Index",
+      "publisher": "Centers for Disease Control and Prevention and the Agency for Toxic Substances and Disease Registry",
+      "url": "https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "Centers for Disease Control and Prevention/Agency for Toxic Substances and Disease Registry/Geospatial Research, Analysis, and Services Program. CDC/ATSDR Social Vulnerability Index 2000, 2010, 2014, 2016, 2018, 2020 and 2022 Databases, https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html."
+    },
+    "series": {
+      "svi": "Social Vulnerability Index"
+    },
+    "locations": {
+      "explicit": {
+        "us-county-02201": "Prince of Wales-Outer Ketchikan Census Area, AK (2000)",
+        "us-county-02232": "Skagway-Hoonah-Angoon Census Area, AK (2000)",
+        "us-county-02261": "Valdez-Cordova Census Area, AK (through 2018)",
+        "us-county-02270": "Wade Hampton Census Area, AK (through 2014; now Kusilvak, 02158)",
+        "us-county-02280": "Wrangell-Petersburg Census Area, AK (2000)",
+        "us-county-09001": "Fairfield County, CT (former county, through 2020)",
+        "us-county-09003": "Hartford County, CT (former county, through 2020)",
+        "us-county-09005": "Litchfield County, CT (former county, through 2020)",
+        "us-county-09007": "Middlesex County, CT (former county, through 2020)",
+        "us-county-09009": "New Haven County, CT (former county, through 2020)",
+        "us-county-09011": "New London County, CT (former county, through 2020)",
+        "us-county-09013": "Tolland County, CT (former county, through 2020)",
+        "us-county-09015": "Windham County, CT (former county, through 2020)",
+        "us-county-46113": "Shannon County, SD (through 2014; now Oglala Lakota, 46102)",
+        "us-county-51515": "Bedford city, VA (through 2010; now part of Bedford County)",
+        "us-county-51560": "Clifton Forge city, VA (2000; now part of Alleghany County)"
+      },
+      "registry": [
+        "us-county"
+      ]
+    },
+    "schema": [
+      {
+        "name": "date",
+        "type": "year",
+        "unit": null,
+        "nullable": false,
+        "description": "SVI edition: 2000, 2010, 2014, 2016, 2018, 2020 or 2022"
+      },
+      {
+        "name": "population",
+        "type": "int",
+        "unit": "people",
+        "nullable": false,
+        "description": "Population: 2000 census for 2000, ACS 5-year estimate after"
+      },
+      {
+        "name": "overall",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Overall SVI: percentile rank of the sum of the four theme ranks"
+      },
+      {
+        "name": "socioeconomic",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 1, socioeconomic status (poverty, unemployment, income or housing cost burden, education, insurance by edition), percentile rank"
+      },
+      {
+        "name": "household",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 2, household characteristics (age, disability, single parents, English proficiency by edition), percentile rank"
+      },
+      {
+        "name": "minority",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 3, racial and ethnic minority status (and language before 2020), percentile rank"
+      },
+      {
+        "name": "housing_transportation",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 4, housing type and transportation (multi-unit, mobile homes, crowding, no vehicle, group quarters), percentile rank"
+      }
+    ],
+    "key": [],
+    "partition": null
+  },
+  {
+    "site": "healthdata",
+    "id": "svi-tract",
+    "kind": "table",
+    "title": "Social Vulnerability Index by census tract (CDC/ATSDR)",
+    "description": "CDC and ATSDR's Social Vulnerability Index for every US census tract in each edition from 2000 to 2022, and Puerto Rico's tracts in 2022: the overall rank and the four theme ranks as percentile ranks from 0 to 1, as CDC published them. Ranks compare tracts within an edition, not years.",
+    "cadence": "P2Y",
+    "check_every": "P7D",
+    "sla": "P4Y",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "CDC/ATSDR Social Vulnerability Index",
+      "publisher": "Centers for Disease Control and Prevention and the Agency for Toxic Substances and Disease Registry",
+      "url": "https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "Centers for Disease Control and Prevention/Agency for Toxic Substances and Disease Registry/Geospatial Research, Analysis, and Services Program. CDC/ATSDR Social Vulnerability Index 2000, 2010, 2014, 2016, 2018, 2020 and 2022 Databases, https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "edition",
+        "type": "year",
+        "unit": null,
+        "nullable": false,
+        "description": "SVI edition: 2000, 2010, 2014, 2016, 2018, 2020 or 2022"
+      },
+      {
+        "name": "tract",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "11-digit census tract code as CDC published it"
+      },
+      {
+        "name": "state",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Two-letter state abbreviation"
+      },
+      {
+        "name": "county",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "County name as CDC published it"
+      },
+      {
+        "name": "ranked_within",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "United States, or Puerto Rico for the 2022 Puerto Rico file"
+      },
+      {
+        "name": "population",
+        "type": "int",
+        "unit": "people",
+        "nullable": false,
+        "description": "Population: 2000 census for 2000, ACS 5-year estimate after"
+      },
+      {
+        "name": "overall",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Overall SVI: percentile rank of the sum of the four theme ranks"
+      },
+      {
+        "name": "socioeconomic",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 1, socioeconomic status (poverty, unemployment, income or housing cost burden, education, insurance by edition), percentile rank"
+      },
+      {
+        "name": "household",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 2, household characteristics (age, disability, single parents, English proficiency by edition), percentile rank"
+      },
+      {
+        "name": "minority",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 3, racial and ethnic minority status (and language before 2020), percentile rank"
+      },
+      {
+        "name": "housing_transportation",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Theme 4, housing type and transportation (multi-unit, mobile homes, crowding, no vehicle, group quarters), percentile rank"
+      },
+      {
+        "name": "status",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Always original: values as CDC published them"
+      },
+      {
+        "name": "source_url",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The CDC file the row came from"
+      }
+    ],
+    "key": [
+      "edition",
+      "tract"
+    ],
+    "partition": "state"
+  },
+  {
+    "site": "healthdata",
     "id": "uninsured",
     "kind": "series",
     "title": "Health insurance coverage by county and state",
