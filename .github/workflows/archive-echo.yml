@@ -14,7 +14,7 @@ on:
       dataset:
         description: "Dataset to archive"
         type: choice
-        options: [echo, billion-dollar-disasters, eji, embassy-air, food-security, future-risk-index, svi]
+        options: [echo, billion-dollar-disasters, eji, embassy-air, food-security, future-risk-index, svi, tri]
         default: echo
       target:
         type: choice
