@@ -23,10 +23,7 @@ NEW = (
 @pytest.fixture
 def raw(monkeypatch):
     bodies = {"1.1": OLD, "website": NEW}
-    pins = {
-        r: (bdd.RELEASES[r][0], bdd.RELEASES[r][1], hashlib.sha256(b).hexdigest())
-        for r, b in bodies.items()
-    }
+    pins = {r: (bdd.RELEASES[r][0], bdd.RELEASES[r][1], hashlib.sha256(b).hexdigest()) for r, b in bodies.items()}
     monkeypatch.setattr(bdd, "RELEASES", pins)
     return bodies
 
@@ -35,18 +32,10 @@ def test_both_layouts_read_as_published(raw):
     table = bdd.transform(raw)
     contract = load_contract("climatedata/billion-dollar-disasters")
     assert table.columns == contract.columns
-    assert [
-        e
-        for e in validate(contract, table, None).errors
-        if "rows, the contract requires" not in e
-    ] == []
+    assert [e for e in validate(contract, table, None).errors if "rows, the contract requires" not in e] == []
     sally, allen, milton = table.rows(named=True)
     assert sally["name"] == "Hurricane Sally, Gulf (September 2020)"
-    assert (sally["released"], sally["begin_date"], sally["deaths"]) == (
-        "2020-03-11",
-        "2020-09-15",
-        5,
-    )
+    assert (sally["released"], sally["begin_date"], sally["deaths"]) == ("2020-03-11", "2020-09-15", 5)
     assert sally["cost_adjusted"] is None and sally["cost_unadjusted"] is None
     assert (allen["release"], allen["released"], allen["event"]) == ("website", None, 1)
     assert (allen["cost_adjusted"], allen["cost_unadjusted"]) == (2236.2, 590.0)
@@ -78,7 +67,4 @@ def test_22_pinned_releases_in_order():
     dates = [d for d, _, _ in bdd.RELEASES.values()]
     assert len(dates) == 22 and dates[-1] is None and dates[:-1] == sorted(dates[:-1])
     assert len({sha for _, _, sha in bdd.RELEASES.values()}) == 22
-    assert (
-        pl.DataFrame(schema=bdd.SCHEMA).columns
-        == load_contract("climatedata/billion-dollar-disasters").columns
-    )
+    assert pl.DataFrame(schema=bdd.SCHEMA).columns == load_contract("climatedata/billion-dollar-disasters").columns

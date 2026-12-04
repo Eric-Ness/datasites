@@ -76,9 +76,7 @@ def file_urls(date: str, level: str) -> dict[str, str]:
     urls: dict[str, str] = {}
     for series, (element, _code) in ELEMENTS.items():
         urls[series] = f"{BASE}climdiv-{element}{level}-{FILE_VERSION}-{date}"
-        urls[f"{series}-normals"] = (
-            f"{BASE}climdiv-norm-{element}{level}-{FILE_VERSION}-{date}"
-        )
+        urls[f"{series}-normals"] = f"{BASE}climdiv-norm-{element}{level}-{FILE_VERSION}-{date}"
     return urls
 
 
@@ -92,9 +90,7 @@ def _lines(body: bytes) -> pl.DataFrame:
         new_columns=["line"],
         schema_overrides={"line": pl.Utf8},
     )
-    return frame.with_columns(pl.col("line").str.strip_chars_end()).filter(
-        pl.col("line") != ""
-    )
+    return frame.with_columns(pl.col("line").str.strip_chars_end()).filter(pl.col("line") != "")
 
 
 def scan(body: bytes, *, level: str, series: str) -> pl.LazyFrame:
@@ -112,30 +108,20 @@ def scan(body: bytes, *, level: str, series: str) -> pl.LazyFrame:
 
     bad = lines.filter(pl.col("line").str.len_chars() != width)
     if len(bad):
-        raise ValueError(
-            f"{series}: {len(bad)} records are not {width} characters wide (e.g. {bad['line'][0]!r})"
-        )
+        raise ValueError(f"{series}: {len(bad)} records are not {width} characters wide (e.g. {bad['line'][0]!r})")
     wide = lines.select(
         pl.col("line").str.slice(0, code_width).alias("code"),
         pl.col("line").str.slice(element_at, 2).alias("element"),
         pl.col("line").str.slice(year_at, 4).alias("year"),
         *[
-            pl.col("line")
-            .str.slice(values_at + i * VALUE_WIDTH, VALUE_WIDTH)
-            .str.strip_chars()
-            .alias(str(i + 1))
+            pl.col("line").str.slice(values_at + i * VALUE_WIDTH, VALUE_WIDTH).str.strip_chars().alias(str(i + 1))
             for i in range(12)
         ],
     )
     wrong = wide.filter(pl.col("element") != expected_element)
     if len(wrong):
-        raise ValueError(
-            f"{series}: expected element code {expected_element}, found {wrong['element'][0]!r}"
-        )
-    if not (
-        wide["code"].str.contains(r"^\d+$").all()
-        and wide["year"].str.contains(r"^\d{4}$").all()
-    ):
+        raise ValueError(f"{series}: expected element code {expected_element}, found {wrong['element'][0]!r}")
+    if not (wide["code"].str.contains(r"^\d+$").all() and wide["year"].str.contains(r"^\d{4}$").all()):
         raise ValueError(f"{series}: non-numeric area code or year in the records")
     if wide.select(pl.struct("code", "year").is_duplicated().any()).item():
         raise ValueError(f"{series}: duplicate area/year records")
@@ -176,22 +162,11 @@ def build(raw: dict[str, bytes], *, level: str, location: pl.Expr) -> pl.DataFra
             .select("code", "month", pl.col("value").alias("normal"))
         )
         if normals.is_empty():
-            raise ValueError(
-                f"{series}: the normals file has no 1991-2020 (period {NORMALS_1991_2020}) records"
-            )
-        places = (
-            values.select("code")
-            .unique()
-            .with_columns(location.alias("location"))
-            .drop_nulls("location")
-        )
+            raise ValueError(f"{series}: the normals file has no 1991-2020 (period {NORMALS_1991_2020}) records")
+        places = values.select("code").unique().with_columns(location.alias("location")).drop_nulls("location")
         ym = pl.col("year").cast(pl.Int32) * 100 + pl.col("month")
         # The latest year is padded with markers for months not yet observed: drop those, keep real gaps.
-        last = (
-            values.filter(pl.col("value").is_not_null())
-            .group_by("code")
-            .agg(ym.max().alias("last"))
-        )
+        last = values.filter(pl.col("value").is_not_null()).group_by("code").agg(ym.max().alias("last"))
         frame = (
             values.join(places, on="code", how="inner")
             .join(last, on="code", how="inner")
@@ -200,9 +175,7 @@ def build(raw: dict[str, bytes], *, level: str, location: pl.Expr) -> pl.DataFra
             .select(
                 pl.lit(series).alias("series"),
                 "location",
-                pl.format(
-                    "{}-{}", "year", pl.col("month").cast(pl.Utf8).str.zfill(2)
-                ).alias("date"),
+                pl.format("{}-{}", "year", pl.col("month").cast(pl.Utf8).str.zfill(2)).alias("date"),
                 "value",
                 "normal",
                 (pl.col("value") - pl.col("normal")).round(2).alias("anomaly"),
@@ -223,14 +196,10 @@ def county_location() -> pl.Expr:
     An NCEI state code outside the table raises (polars InvalidOperationError) rather than being dropped.
     """
     code = pl.col("code")
-    state_fips = code.str.slice(0, 2).replace_strict(
-        {k: v[0] for k, v in NCEI_STATES.items()}
-    )
-    fips = (
-        pl.when(code.is_in(list(COUNTY_CODE_EXCEPTIONS)))
-        .then(code.replace_strict(COUNTY_CODE_EXCEPTIONS, default=None))
-        .otherwise(pl.concat_str(state_fips, code.str.slice(2, 3)))
-    )
+    state_fips = code.str.slice(0, 2).replace_strict({k: v[0] for k, v in NCEI_STATES.items()})
+    fips = pl.when(code.is_in(list(COUNTY_CODE_EXCEPTIONS))).then(
+        code.replace_strict(COUNTY_CODE_EXCEPTIONS, default=None)
+    ).otherwise(pl.concat_str(state_fips, code.str.slice(2, 3)))
     return pl.concat_str(pl.lit("us-county-"), fips)
 
 
@@ -238,8 +207,6 @@ def state_location() -> pl.Expr:
     """'0010' (Alabama, division 0) -> 'us-al'; '1100' -> 'usa'; regions and special areas -> null."""
     area = pl.col("code").str.slice(0, 3)
     states = {f"0{k}": f"us-{v[1].lower()}" for k, v in NCEI_STATES.items()}
-    return (
-        pl.when(pl.col("code").str.slice(3, 1) != "0")
-        .then(None)
-        .otherwise(area.replace_strict({**states, NATIONAL_CODE: "usa"}, default=None))
+    return pl.when(pl.col("code").str.slice(3, 1) != "0").then(None).otherwise(
+        area.replace_strict({**states, NATIONAL_CODE: "usa"}, default=None)
     )

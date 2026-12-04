@@ -1,14 +1,6 @@
 import polars as pl
 import pytest
-from climate_helpers import (
-    PROCDATE,
-    FakeGet,
-    Upstream,
-    fixture,
-    nclimdiv_bodies,
-    nclimdiv_raw,
-    relaxed,
-)
+from climate_helpers import PROCDATE, FakeGet, Upstream, fixture, nclimdiv_bodies, nclimdiv_raw, relaxed
 
 from datasites_climate import nclimdiv, nclimdiv_county, nclimdiv_state
 from datasites_core import geo
@@ -17,13 +9,7 @@ from datasites_core.fetch import CollectContext
 from datasites_core.publish import run_dataset
 from datasites_core.validate import validate
 
-COUNTIES = {
-    "us-county-01001",
-    "us-county-09001",
-    "us-county-11001",
-    "us-county-15001",
-    "us-county-02290",
-}
+COUNTIES = {"us-county-01001", "us-county-09001", "us-county-11001", "us-county-15001", "us-county-02290"}
 
 
 @pytest.fixture(scope="module")
@@ -32,18 +18,12 @@ def county():
 
 
 def one(table, series, location, date):
-    rows = table.filter(
-        (pl.col("series") == series)
-        & (pl.col("location") == location)
-        & (pl.col("date") == date)
-    )
+    rows = table.filter((pl.col("series") == series) & (pl.col("location") == location) & (pl.col("date") == date))
     assert len(rows) == 1, rows
     return rows.row(0, named=True)
 
 
-def fixed_width(
-    name: str, code: str, element: str, year: str, *, county_file: bool = True
-) -> list[float]:
+def fixed_width(name: str, code: str, element: str, year: str, *, county_file: bool = True) -> list[float]:
     """Independent reading of one record: twelve 7-character fields after the 11 (or 10) character prefix."""
     prefix = f"{code}{element}{year}"
     start = 11 if county_file else 10
@@ -54,11 +34,7 @@ def fixed_width(
 
 
 def test_state_code_table_matches_the_registry():
-    states = {
-        loc["fips"]: loc["usps"]
-        for loc in geo.load().values()
-        if loc["level"] == "us-state"
-    }
+    states = {loc["fips"]: loc["usps"] for loc in geo.load().values() if loc["level"] == "us-state"}
     assert len(nclimdiv.NCEI_STATES) == 50
     for ncei, (fips, usps) in nclimdiv.NCEI_STATES.items():
         assert states[fips] == usps, (ncei, fips, usps)
@@ -126,41 +102,23 @@ def test_values_normals_and_anomalies(county):
 
 def test_ranks_match_an_independent_count(county):
     # Rank of Autauga's July 2026 average temperature among all Julys, computed straight from the fixture.
-    julys = [
-        fixed_width("climdiv-tmpccy.txt", "01001", "02", str(y))[6]
-        for y in range(1895, 2027)
-    ]
+    julys = [fixed_width("climdiv-tmpccy.txt", "01001", "02", str(y))[6] for y in range(1895, 2027)]
     target = julys[-1]
     expected = 1 + sum(1 for v in julys if v > target)
     assert one(county, "tavg", "us-county-01001", "2026-07")["rank"] == expected
 
-    ranks = county.filter(
-        (pl.col("series") == "tavg")
-        & (pl.col("location") == "us-county-01001")
-        & pl.col("date").str.ends_with("-07")
-    )
+    ranks = county.filter((pl.col("series") == "tavg") & (pl.col("location") == "us-county-01001") & pl.col("date").str.ends_with("-07"))
     assert ranks["rank"].min() == 1 and ranks["rank"].max() <= 132
     warmest = ranks.sort("value", descending=True).row(0, named=True)
     assert warmest["rank"] == 1 and warmest["value"] == max(julys)
     # Hawaii is ranked only among its own years (1991 on)
-    assert (
-        county.filter(
-            (pl.col("location") == "us-county-15001") & (pl.col("series") == "tavg")
-        )["rank"].max()
-        <= 36
-    )
+    assert county.filter((pl.col("location") == "us-county-15001") & (pl.col("series") == "tavg"))["rank"].max() <= 36
 
 
 def test_ties_share_the_smallest_rank():
     table = nclimdiv_county.transform(nclimdiv_raw("cy"))
-    julys = table.filter(
-        (pl.col("series") == "pcpn")
-        & (pl.col("location") == "us-county-01001")
-        & pl.col("date").str.ends_with("-07")
-    )
-    counts = julys.group_by("value").agg(
-        pl.len(), pl.col("rank").n_unique().alias("ranks")
-    )
+    julys = table.filter((pl.col("series") == "pcpn") & (pl.col("location") == "us-county-01001") & pl.col("date").str.ends_with("-07"))
+    counts = julys.group_by("value").agg(pl.len(), pl.col("rank").n_unique().alias("ranks"))
     tied = counts.filter(pl.col("len") > 1)
     assert len(tied), "the fixture has tied July totals"
     assert tied["ranks"].max() == 1
@@ -168,19 +126,10 @@ def test_ties_share_the_smallest_rank():
 
 def test_state_table_skips_regions_and_maps_the_nation():
     table = nclimdiv_state.transform(nclimdiv_raw("st"))
-    assert set(table["location"].unique()) == {
-        "us-al",
-        "us-hi",
-        "usa",
-    }  # 101 (Northeast Region) is skipped
+    assert set(table["location"].unique()) == {"us-al", "us-hi", "usa"}  # 101 (Northeast Region) is skipped
     row = one(table, "tavg", "usa", "1895-01")
     assert row["value"] == 26.69  # national values carry hundredths
-    assert (
-        row["normal"]
-        == fixed_width(
-            "climdiv-norm-tmpcst.txt", "1100", "02", "0010", county_file=False
-        )[0]
-    )
+    assert row["normal"] == fixed_width("climdiv-norm-tmpcst.txt", "1100", "02", "0010", county_file=False)[0]
     assert table.filter(pl.col("location") == "us-hi")["date"].min() == "1991-01"
     contract = load_contract("climatedata/us-climate")
     report = validate(contract, table, None)
@@ -190,11 +139,7 @@ def test_state_table_skips_regions_and_maps_the_nation():
 def test_malformed_files_raise():
     raw = nclimdiv_raw("cy")
     with pytest.raises(ValueError, match="characters wide"):
-        nclimdiv.parse(
-            raw["tavg"].replace(b"  44.00  38.20", b" 44.00  38.20", 1),
-            level="cy",
-            series="tavg",
-        )
+        nclimdiv.parse(raw["tavg"].replace(b"  44.00  38.20", b" 44.00  38.20", 1), level="cy", series="tavg")
     with pytest.raises(ValueError, match="element code"):
         nclimdiv.parse(raw["pcpn"], level="cy", series="tavg")
     with pytest.raises(ValueError, match="no records"):
@@ -215,15 +160,11 @@ def test_resources_follow_procdate(monkeypatch):
     assert urls["tavg"] == nclimdiv.BASE + "climdiv-tmpccy-v1.0.0-20261006"
     assert urls["pcpn-normals"] == nclimdiv.BASE + "climdiv-norm-pcpncy-v1.0.0-20261006"
     assert len(urls) == 8
-    assert nclimdiv_state.resources(ctx)["tmax"].endswith(
-        "climdiv-tmaxst-v1.0.0-20261006"
-    )
+    assert nclimdiv_state.resources(ctx)["tmax"].endswith("climdiv-tmaxst-v1.0.0-20261006")
 
 
 def _run(contract, store, upstream, monkeypatch, procdate=PROCDATE):
-    monkeypatch.setattr(
-        CollectContext, "get", FakeGet({nclimdiv.PROCDATE_URL: procdate.encode()})
-    )
+    monkeypatch.setattr(CollectContext, "get", FakeGet({nclimdiv.PROCDATE_URL: procdate.encode()}))
     return run_dataset(contract, store, fetcher=upstream)
 
 
@@ -238,9 +179,7 @@ def test_end_to_end_publishes_and_then_is_unchanged(store, monkeypatch):
     from datasites_core.store import get_json
 
     manifest, _ = get_json(store, manifest_key("climatedata", "county-climate"))
-    doc, _ = get_json(
-        store, version_key("climatedata", "county-climate", manifest["current"])
-    )
+    doc, _ = get_json(store, version_key("climatedata", "county-climate", manifest["current"]))
     assert doc["coverage"] == {"start": "1895-01", "end": "2026-09"}
     assert doc["locations"]["us-county-09001"] == "Fairfield County, CT (pre-2022)"
     assert doc["locations"]["us-county-11001"] == "District of Columbia"
@@ -264,9 +203,7 @@ def test_validation_blocks_an_out_of_range_value(store, monkeypatch):
     assert bad != bodies[url]
     result = _run(contract, store, Upstream({**bodies, url: bad}), monkeypatch)
     assert result.outcome == "blocked"
-    assert any(
-        e.startswith("value:") and "outside" in e for e in result.report.errors
-    ), result.report.errors
+    assert any(e.startswith("value:") and "outside" in e for e in result.report.errors), result.report.errors
 
 
 def test_validation_blocks_a_truncated_reissue(store, monkeypatch):
@@ -276,15 +213,9 @@ def test_validation_blocks_a_truncated_reissue(store, monkeypatch):
 
     # Next month's files arrive with Alaska's borough missing from the temperature file.
     raw = nclimdiv_raw("cy")
-    raw["tavg"] = b"\n".join(
-        line for line in raw["tavg"].split(b"\n") if not line.startswith(b"50290")
-    )
-    later = {
-        url: raw[name] for name, url in nclimdiv.file_urls("20261106", "cy").items()
-    }
+    raw["tavg"] = b"\n".join(line for line in raw["tavg"].split(b"\n") if not line.startswith(b"50290"))
+    later = {url: raw[name] for name, url in nclimdiv.file_urls("20261106", "cy").items()}
     result = _run(contract, store, Upstream(later), monkeypatch, procdate="20261106")
     assert result.outcome == "blocked"
-    assert any("row count fell" in e for e in result.report.errors), (
-        result.report.errors
-    )
+    assert any("row count fell" in e for e in result.report.errors), result.report.errors
     assert any("tavg/us-county-02290" in e for e in result.report.errors)
