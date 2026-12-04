@@ -72,6 +72,11 @@
      "text": "All 10 yearly ZIPs (9 from the Internet Archive, 2019 from Zenodo) and the technical document match Zenodo's MD5s.",
      "label": "verified",
      "basis": "ledger MD5 against the Zenodo record, 2026-12-03"
+    },
+    {
+     "text": "All 13 files (24,755,306,787 bytes) are in the production R2 archive; each was read back and matches its SHA-256 and size, and R2's ledger lists every file.",
+     "label": "verified",
+     "basis": "archive.py push 2026-12-04 (exit 0) and a full read-back from R2, 1486 s, 0 differences"
     }
    ],
    "acquired": {
@@ -82,9 +87,24 @@
     "ledger_rows": 13,
     "first_retrieved": "2026-12-02T15:59:59Z",
     "last_retrieved": "2026-12-03T15:34:02Z",
-    "verified": "2026-12-03"
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 13,
+     "pushed_from": "owner's PC (archive.py push)",
+     "read_back": "2026-12-04"
+    }
    },
-   "published": []
+   "published": [
+    {
+     "dataset": "pollutiondata/ejscreen-block-groups",
+     "version": "2026-12-04.52381738e5",
+     "rows": "2,268,720 block-group rows, 10 editions, 2015-2024 (EJ index percentiles)",
+     "label": "original",
+     "verifier": "scripts/verify/ejscreen.mjs",
+     "pr": 82,
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "eji",
@@ -1069,7 +1089,26 @@
      "workflow_run": 47205268298
     }
    },
-   "published": []
+   "published": [
+    {
+     "dataset": "pollutiondata/echo-facilities",
+     "version": "2026-12-04.8afaa28025",
+     "rows": "338,715 facilities with an enforcement or compliance record",
+     "label": "original",
+     "verifier": "scripts/verify/echo-facilities.mjs",
+     "pr": 80,
+     "verified": "2026-12-04"
+    },
+    {
+     "dataset": "pollutiondata/echo-cases",
+     "version": "2026-12-04.46a8b3494e",
+     "rows": "137,259 civil enforcement cases, fiscal years 1971-2027",
+     "label": "derived",
+     "verifier": "scripts/verify/echo-cases.mjs",
+     "pr": 81,
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "svi",
@@ -1330,6 +1369,11 @@
      "url": "https://www2.census.gov/programs-surveys/cps/datasets/2010/supp/dec10pub.zip",
      "role": "official microdata 2010",
      "status": 200
+    },
+    {
+     "url": "https://data.nber.org/cps-food-security/dat/",
+     "role": "1995-2009 public-use files (NBER copy)",
+     "status": 200
     }
    ],
    "estimated_bytes": 600000000,
@@ -1369,6 +1413,31 @@
      "text": "69 files were stored in the production R2 archive.",
      "label": "verified",
      "basis": "log of archive-echo run 47204714472; the stored copies were not read back"
+    },
+    {
+     "text": "NBER hosts the 1995-2009 CPS Food Security Supplement public-use files (16 data ZIPs, 1995-2009 with April and December 2001) with documentation and programs; staged on D: (108 files, 282,342,176 bytes), every ZIP's CRC checked.",
+     "label": "verified",
+     "basis": "data.nber.org/cps-food-security directory listings and download ledger, 2026-12-04"
+    },
+    {
+     "text": "December 2001-2009 state and national rates derived from NBER's copies are published; pooled 2007-2009 equals ERS's printed state table (ERR-108) in all 52 rows, and national 2001-2009 rates equal ERS's trends.xlsx after rounding. 2001-2009 have no margins of error (no replicate weights).",
+     "label": "verified",
+     "basis": "scripts/verify/food-security.mjs against api.healthdata.dev, 2026-12-04 (PR 83)"
+    },
+    {
+     "text": "Pooled 2001-2003 and 2004-2006 state rates are within 0.17 points of ERS's printed ERR-49 Appendix D; 169 of 208 values are equal after rounding, and the cause of the rest is not known.",
+     "label": "unconfirmed",
+     "basis": "comparison with pdftotext of ERR-49 Appendix D, 2026-12-04"
+    },
+    {
+     "text": "The 108 NBER 1995-2009 files are in the staging and production R2 archive (archive/food-security-1995-2009/).",
+     "label": "verified",
+     "basis": "archive.py push from this PC, 2026-12-04: 108 files uploaded, 108 ledger rows each"
+    },
+    {
+     "text": "The 108 NBER 1995-2009 files in the production R2 archive were read back and match their SHA-256 and size.",
+     "label": "verified",
+     "basis": "full read-back from R2, 2026-12-04, 0 differences"
     }
    ],
    "acquired": {
@@ -1397,11 +1466,11 @@
     },
     {
      "dataset": "healthdata/food-insecurity-states",
-     "version": "2026-12-04.ea4d964908",
-     "rows": "1,456 state and national rows, 2010-2024",
+     "version": "2026-12-04.9db3dc6bb3",
+     "rows": "2,288 state and national rows, 2001-2024",
      "label": "derived",
      "verifier": "scripts/verify/food-security.mjs",
-     "pr": 78,
+     "pr": 83,
      "verified": "2026-12-04"
     }
    ]
@@ -1540,11 +1609,39 @@
      "text": "A complete national snapshot exists in an independent archive.",
      "label": "unconfirmed",
      "basis": "none found in one search"
+    },
+    {
+     "text": "The archive holds every result the portal dates between 1800-01-01 and 2026-12-04 in all 56 states and territories: 448,985,465 of the portal's 449,003,811; the other 18,346 are 588 future-dated and 17,758 that no date filter matches.",
+     "label": "verified",
+     "basis": "per-state ledger row counts (CRC-checked) against the portal's Total-Result-Count headers for the whole state, for 1800-01-01..2026-12-04 and for 2026-12-05..2999-12-31, counted 2026-12-04"
+    },
+    {
+     "text": "All 3,986 files (32,716,322,045 bytes) are in the production R2 archive; each was read back and matches its SHA-256 and size, and R2's ledger lists every file.",
+     "label": "verified",
+     "basis": "archive.py push 2026-12-04 (exit 0) and a full read-back from R2, 2311 s, 0 differences"
     }
    ],
    "acquired": {
-    "complete": false,
-    "reason": "download running since 2026-12-02; 35 of 56 states and territories listed as done on 2026-12-03, with one failed window (Montana 2026) to retry"
+    "complete": true,
+    "files": 3986,
+    "bytes": 32716322045,
+    "urls": 4030,
+    "ledger_rows": 4032,
+    "first_retrieved": "2026-12-02T16:07:03Z",
+    "last_retrieved": "2026-12-04T14:43:49Z",
+    "verified": "2026-12-04",
+    "results": 448985465,
+    "portal_total": 449003811,
+    "outside_windows": {
+     "future_dated": 588,
+     "undated_or_before_1800": 17758,
+     "counted": "2026-12-04"
+    },
+    "r2_production": {
+     "files": 3986,
+     "pushed_from": "owner's PC (archive.py push)",
+     "read_back": "2026-12-04"
+    }
    },
    "published": []
   },
