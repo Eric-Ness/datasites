@@ -1,0 +1,65 @@
+id: echo-cases
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: EPA civil enforcement cases (ECHO)
+description: >-
+  Every EPA civil enforcement case in ECHO, from 1971: administrative and judicial cases, their status and outcome,
+  penalties assessed and collected, cost recovery, supplemental environmental projects, the programs and statutes
+  involved, and the facilities named, as EPA published them in its weekly case download.
+pipeline: datasites_pollution.echo_cases
+check_every: P30D                # monthly, as decided for ECHO (2026-12-02); EPA rewrites the file weekly
+cadence: P7D
+sla: P60D
+source:
+  id: epa-echo-cases
+  name: EPA ECHO, ICIS Federal Enforcement and Compliance case download (case_downloads.zip)
+  publisher: US Environmental Protection Agency, Office of Enforcement and Compliance Assurance
+  url: https://echo.epa.gov/tools/data-downloads
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of a US federal agency (17 USC 105)
+  attribution: >-
+    US Environmental Protection Agency, Enforcement and Compliance History Online (ECHO), case downloads,
+    https://echo.epa.gov/tools/data-downloads.
+key: [case_number]
+partition: fiscal_year
+# Read with care:
+# - Defendant names (CASE_DEFENDANTS) and the free-text case summary are left out: defendants can be private
+#   individuals. case_name is EPA's case title, as ECHO shows it.
+# - A weekly snapshot: EPA updates cases in place and keeps no dated copies.
+# - The case-level totals (penalty_assessed, cost_recovery, compliance_action_cost) and CASE_PENALTIES' amounts are
+#   EPA's two summaries of the same case and need not agree; null where EPA left them blank.
+# - Some status dates are 1900-01-01, EPA's placeholder; kept as published.
+# - Fiscal years run October to September; a few cases are dated in the coming fiscal year.
+schema:
+  - { name: case_number, type: str, description: "EPA case number (region-year-sequence)" }
+  - { name: fiscal_year, type: str, description: Federal fiscal year of the case }
+  - { name: activity_id, type: int, description: ICIS activity id }
+  - { name: case_name, type: str, description: EPA's case title }
+  - { name: region, type: str, description: "EPA region (01-10), or HQ" }
+  - { name: case_type, type: str, description: "Administrative - Formal or Judicial" }
+  - { name: status, type: str, description: Case status }
+  - { name: status_date, type: date, nullable: true, description: Date of the status }
+  - { name: outcome, type: str, nullable: true, description: Enforcement outcome }
+  - { name: doj_docket, type: str, nullable: true, description: Department of Justice docket number (judicial cases) }
+  - { name: penalty_assessed, type: float, unit: USD, nullable: true, description: Total penalty assessed }
+  - { name: cost_recovery, type: float, unit: USD, nullable: true, description: Total cost recovery }
+  - { name: compliance_action_cost, type: float, unit: USD, nullable: true, description: Cost of the required compliance actions }
+  - { name: federal_penalty, type: float, unit: USD, nullable: true, description: Federal penalty (CASE_PENALTIES) }
+  - { name: state_local_penalty, type: float, unit: USD, nullable: true, description: State and local penalty }
+  - { name: sep_cost, type: float, unit: USD, nullable: true, description: Cost of supplemental environmental projects }
+  - { name: penalty_collected, type: float, unit: USD, nullable: true, description: Penalty collected }
+  - { name: first_settlement_entered, type: date, nullable: true, description: Earliest settlement entered }
+  - { name: programs, type: str, nullable: true, description: "Programs involved, joined with \"; \"" }
+  - { name: statutes, type: str, description: "Statutes (CAA, CWA, RCRA, CERCLA, ...), joined with \"; \"" }
+  - { name: facility_count, type: int, description: Facilities named in the case }
+  - { name: registry_ids, type: str, nullable: true, description: "FRS registry ids of the facilities, joined with \"; \"" }
+  - { name: facility_states, type: str, nullable: true, description: "States of the facilities, joined with \"; \"" }
+  - { name: voluntary_disclosure, type: bool, description: Started by a voluntary self-disclosure }
+  - { name: multimedia, type: bool, description: Involves more than one environmental medium }
+checks:
+  min_rows: 120000
+  rows_min_ratio: 0.95
+  ranges:
+    penalty_assessed: [0, 1.0e+11]
+    federal_penalty: [0, 1.0e+11]
+  newest_not_older: false
