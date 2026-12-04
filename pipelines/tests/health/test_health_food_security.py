@@ -153,3 +153,45 @@ def test_national_series_as_published():
 def test_trends_layout_change_is_refused():
     with pytest.raises(ValueError, match="unexpected layout"):
         fs.read_trends(xlsx(trends_rows(range(2001, 2010))))
+
+
+def test_early_years_use_the_public_weight_and_drop_2007s_unasked_households(monkeypatch):
+    monkeypatch.setattr(fs, "MIN_HOUSEHOLDS", 1)
+    lines = [
+        person(2007, 1, "02", "1", "1", 30000, 0),
+        person(2007, 1, "02", "1", "1", 30000, 0),  # a second person in household 1
+        person(2007, 2, "02", "1", "3", 10000, 0),
+        person(2007, 3, "02", "1", "-1", 50000, 0),  # not asked the questions in 2007's split sample
+    ]
+    frame = fs.year_frame(2007, zipped("cpsdec2007.dat", lines))
+    assert frame.select("status", "weight", "r0").rows() == [(1, 30000, 30000.0), (3, 10000, 10000.0)]
+    assert frame["qstnum"].null_count() == 2 and frame["location"].to_list() == ["us-ak", "us-ak"]
+    e = fs.estimates(frame, "location").row(0, named=True)
+    assert e["food_insecure"] == e["very_low"] == 25.0
+    assert e["food_insecure_moe"] is None and e["very_low_moe"] is None
+
+
+def test_unasked_code_outside_2007_means_a_wrong_layout(monkeypatch):
+    monkeypatch.setattr(fs, "MIN_HOUSEHOLDS", 1)
+    with pytest.raises(ValueError, match="unexpected HRFS12M1 codes"):
+        fs.households(2008, zipped("cpsdec2008.dat", [person(2008, 1, "02", "1", "-1", 10000, 0)]))
+
+
+def test_three_year_windows_do_not_cross_into_2010(monkeypatch):
+    monkeypatch.setattr(fs, "MIN_HOUSEHOLDS", 1)
+    years = [2008, 2009, 2010, 2011, 2012]
+    monkeypatch.setattr(food_insecurity_states, "YEARS", years)
+    # weights that give ERS's 11.1 and 4.1 percent: 889 secure, 70 low, 41 very low (thousandths)
+    homes = [(1, "1", 8890000), (2, "2", 700000), (3, "3", 410000)]
+    raw = {"trends": xlsx(trends_rows())}
+    for y in years:
+        raw[f"pub-{y}"] = zipped("pub.dat", [person(y, hh, "02", "1", s, w, hh) for hh, s, w in homes])
+        if y >= 2010:
+            raw[f"rep-{y}"] = zipped("rep.dat", [rep_line(hh, [w] * 161) for hh, _, w in homes])
+    out = food_insecurity_states.transform(raw)
+    assert out.filter(series="three-year")["date"].unique().to_list() == ["2012"]
+    usa = {r["date"]: r for r in out.filter(series="annual", location="usa").iter_rows(named=True)}
+    assert usa["2009"]["food_insecure"] == pytest.approx(11.1) and usa["2009"]["food_insecure_moe"] is None
+    assert usa["2012"]["food_insecure_moe"] == 0
+    report = validate(load_contract("healthdata/food-insecurity-states"), out, None)
+    assert [e for e in report.errors if "rows, the contract requires" not in e] == []

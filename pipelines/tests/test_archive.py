@@ -188,3 +188,24 @@ def test_r2_uploads_stream_from_disk_with_their_hash(tmp_path):
     r2.put_file("archive/d/x", tmp_path / "x", "text/csv", "abc")
     assert sent["extra"]["Metadata"] == {"sha256": "abc"} and sent["chunk"] * 10_000 > 600e9  # S3 allows 10,000 parts
     assert r2.head("archive/d/x") == (3, "abc")
+
+
+def test_archive_resources_are_read_from_the_store_and_checked(tmp_path, store):
+    from datasites_core.publish import with_archive
+
+    def no_network(url, etag, last_modified):
+        raise AssertionError(f"fetched {url}")
+
+    path, row = stage(tmp_path / "d", "a.csv", b"final file")
+    ar.push(store, tmp_path, "d")
+    get = with_archive(no_network, store)
+    got = get(f"archive:d/{row['url']}", None, None)
+    assert got.body == b"final file" and got.etag == row["sha256"]
+    assert get(f"archive:d/{row['url']}", row["sha256"], None).not_modified
+    with pytest.raises(ValueError, match="push it there first"):
+        get("archive:d/https://example.org/other.csv", None, None)
+    store.put(ar.file_key("d", row), b"changed", "text/csv")
+    with pytest.raises(ValueError, match="SHA-256"):
+        get(f"archive:d/{row['url']}", None, None)
+    with pytest.raises(AssertionError, match="fetched https://example.org/x"):
+        get("https://example.org/x", None, None)
