@@ -29,6 +29,10 @@ function problems(doc, report) {
       if (!(a.files > 0 && a.bytes > 0 && a.verified)) out.push(`${d.id}: incomplete acquisition record`);
       else if (!report.includes(`| ${a.files.toLocaleString("en-US")} | ${a.bytes.toLocaleString("en-US")} |`)) out.push(`${d.id}: the report's held table does not match`);
     } else if (!a?.reason) out.push(`${d.id}: not acquired and no reason`);
+    for (const p of d.published ?? []) {
+      if (!/^[a-z]+\/[a-z0-9-]+$/.test(p.dataset) || !/^\d{4}-\d{2}-\d{2}\.[0-9a-f]{10}$/.test(p.version) || !["original", "revised", "derived", "reconstructed"].includes(p.label) || !p.verifier) out.push(`${d.id}: bad published record ${p.dataset}`);
+      else if (!report.includes(`| \`${p.dataset}\` | ${p.version} | ${p.rows} | ${p.label} |`)) out.push(`${d.id}: the report's published table does not match ${p.dataset}`);
+    }
     const start = report.indexOf(`<a id="${d.id}"></a>`);
     const section = start < 0 ? "" : report.slice(start, report.indexOf('<a id="', start + 1) < 0 ? undefined : report.indexOf('<a id="', start + 1));
     if (!section) out.push(`${d.id}: no report`);
@@ -48,8 +52,9 @@ if (process.argv.includes("--negative-control")) {
   bad.datasets[3].files[0].bytes += 1;
   bad.datasets[0].acquired.files += 1;
   delete bad.datasets[8].acquired.reason;
+  bad.datasets[1].published[0].version = "2026-12-04.0000000000";
   const caught = problems(bad, report.replaceAll("- **License:**", "- **Terms:**"));
-  for (const want of ["tri: unlabelled claim", "echo: files add to", "ejscreen: the report's held table", "wqp: not acquired and no reason", "wqp: report lacks \"License\""]) {
+  for (const want of ["tri: unlabelled claim", "echo: files add to", "ejscreen: the report's held table", "wqp: not acquired and no reason", "wqp: report lacks \"License\"", "eji: the report's published table"]) {
     check(caught.some((p) => p.startsWith(want)), `the check missed a planted fault: ${want}`);
   }
   console.log(`AT-RISK NEGATIVE CONTROL OK (${caught.length} planted problems caught)`);
