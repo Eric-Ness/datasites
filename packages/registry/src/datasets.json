@@ -3678,6 +3678,412 @@
   },
   {
     "site": "pollutiondata",
+    "id": "echo-facilities",
+    "kind": "table",
+    "title": "Facilities with an EPA enforcement or compliance record (ECHO)",
+    "description": "Every facility in EPA's Enforcement and Compliance History Online (ECHO) with an inspection, an enforcement action, a penalty, a federal case, a quarter in noncompliance or a current violation, about 340,000 of the 3.2 million ECHO tracks: where it is, which programs regulate it (air, water, hazardous waste, drinking water, toxics release, greenhouse gas), its compliance status and history, and counts, dates and dollars of inspections, actions and penalties over the last five years, as EPA published them.",
+    "cadence": "P7D",
+    "check_every": "P30D",
+    "sla": "P60D",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "EPA ECHO Exporter (echo_exporter.zip)",
+      "publisher": "US Environmental Protection Agency, Office of Enforcement and Compliance Assurance",
+      "url": "https://echo.epa.gov/tools/data-downloads",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "US Environmental Protection Agency, Enforcement and Compliance History Online (ECHO), ECHO Exporter, https://echo.epa.gov/tools/data-downloads."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "facility_id",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "FRS registry id, or the first program id where there is none"
+      },
+      {
+        "name": "registry_id",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "EPA Facility Registry Service id"
+      },
+      {
+        "name": "state",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Two-letter state, territory or other code EPA records; none where blank"
+      },
+      {
+        "name": "name",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Facility name"
+      },
+      {
+        "name": "street",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Street address"
+      },
+      {
+        "name": "city",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "City"
+      },
+      {
+        "name": "zip",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "ZIP code"
+      },
+      {
+        "name": "county_name",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "County name"
+      },
+      {
+        "name": "county_fips",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "5-digit county FIPS code"
+      },
+      {
+        "name": "epa_region",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "EPA region (01-10)"
+      },
+      {
+        "name": "latitude",
+        "type": "float",
+        "unit": null,
+        "nullable": true,
+        "description": "Latitude (FRS reference point)"
+      },
+      {
+        "name": "longitude",
+        "type": "float",
+        "unit": null,
+        "nullable": true,
+        "description": "Longitude (FRS reference point)"
+      },
+      {
+        "name": "federal",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Federal facility"
+      },
+      {
+        "name": "indian_country",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "In Indian country"
+      },
+      {
+        "name": "major",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Major facility in at least one program"
+      },
+      {
+        "name": "active",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Active in at least one program"
+      },
+      {
+        "name": "air",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Regulated under the Clean Air Act"
+      },
+      {
+        "name": "water",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Has a Clean Water Act (NPDES) permit"
+      },
+      {
+        "name": "drinking_water",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "A Safe Drinking Water Act public water system"
+      },
+      {
+        "name": "hazardous_waste",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Regulated under RCRA (hazardous waste)"
+      },
+      {
+        "name": "toxics_release",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Reports to the Toxics Release Inventory"
+      },
+      {
+        "name": "greenhouse_gas",
+        "type": "bool",
+        "unit": null,
+        "nullable": false,
+        "description": "Reports to the Greenhouse Gas Reporting Program"
+      },
+      {
+        "name": "inspections",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Inspections and evaluations in five years"
+      },
+      {
+        "name": "informal_actions",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Informal enforcement actions in five years"
+      },
+      {
+        "name": "formal_actions",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Formal enforcement actions in five years"
+      },
+      {
+        "name": "penalties",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Penalties assessed in five years"
+      },
+      {
+        "name": "quarters_in_noncompliance",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Quarters in noncompliance of the last 12"
+      },
+      {
+        "name": "programs_with_significant_noncompliance",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Programs with significant noncompliance now"
+      },
+      {
+        "name": "federal_cases",
+        "type": "int",
+        "unit": null,
+        "nullable": true,
+        "description": "Federal enforcement cases in five years"
+      },
+      {
+        "name": "total_penalties",
+        "type": "float",
+        "unit": "USD",
+        "nullable": true,
+        "description": "Penalties assessed in five years"
+      },
+      {
+        "name": "last_penalty",
+        "type": "float",
+        "unit": "USD",
+        "nullable": true,
+        "description": "Amount of the latest penalty"
+      },
+      {
+        "name": "last_inspection",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Date of the latest inspection"
+      },
+      {
+        "name": "last_informal_action",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Date of the latest informal action"
+      },
+      {
+        "name": "last_formal_action",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Date of the latest formal action"
+      },
+      {
+        "name": "last_penalty_date",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Date of the latest penalty"
+      },
+      {
+        "name": "last_federal_case",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Date of the latest federal case"
+      },
+      {
+        "name": "compliance_status",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Overall status: No Violation Identified, Violation Identified, Significant Violation, ..."
+      },
+      {
+        "name": "compliance_history_3yr",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Twelve quarters, oldest first, one character each"
+      },
+      {
+        "name": "air_compliance_status",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Clean Air Act status"
+      },
+      {
+        "name": "water_compliance_status",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Clean Water Act status"
+      },
+      {
+        "name": "hazardous_waste_compliance_status",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "RCRA status"
+      },
+      {
+        "name": "drinking_water_compliance_status",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Safe Drinking Water Act status"
+      },
+      {
+        "name": "federal_case_penalties",
+        "type": "float",
+        "unit": "USD",
+        "nullable": true,
+        "description": "Penalties in federal cases"
+      },
+      {
+        "name": "tri_releases_transfers",
+        "type": "float",
+        "unit": "pounds",
+        "nullable": true,
+        "description": "TRI releases and transfers"
+      },
+      {
+        "name": "ghg_co2e",
+        "type": "float",
+        "unit": "metric tons CO2e",
+        "nullable": true,
+        "description": "Greenhouse gas emissions"
+      },
+      {
+        "name": "naics_codes",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "NAICS codes"
+      },
+      {
+        "name": "sic_codes",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "SIC codes"
+      },
+      {
+        "name": "air_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Clean Air Act program ids"
+      },
+      {
+        "name": "npdes_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "NPDES permit ids"
+      },
+      {
+        "name": "rcra_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "RCRA handler ids"
+      },
+      {
+        "name": "sdwa_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Public water system ids"
+      },
+      {
+        "name": "tri_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "TRI facility ids"
+      },
+      {
+        "name": "ghg_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "GHGRP facility ids"
+      },
+      {
+        "name": "case_ids",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Federal enforcement case ids"
+      }
+    ],
+    "key": [
+      "facility_id"
+    ],
+    "partition": "state"
+  },
+  {
+    "site": "pollutiondata",
     "id": "environmental-justice-index",
     "kind": "table",
     "title": "Environmental Justice Index by census tract (CDC/ATSDR)",
