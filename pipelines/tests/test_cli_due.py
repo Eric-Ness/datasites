@@ -125,3 +125,23 @@ def test_a_wrapped_outage_counts_but_other_errors_alert_at_once(monkeypatch, con
     assert not cli.upstream_down(httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request)))
     _failing_run(monkeypatch, contract, store, ValueError("bad column"))
     assert cli.main(["run", contract.ref, "--alert-after", "2"]) == 1
+
+
+def test_unscheduled_dataset_runs_only_by_name(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "repo"
+    datasets = root / "contracts" / "sites" / "testsite" / "datasets"
+    datasets.mkdir(parents=True)
+    (datasets / "big.yaml").write_text(
+        "id: big\nversion: 1\ntitle: Big\ndescription: d\npipeline: datasites_climate.noaa_gml_co2\n"
+        "check_every: P100Y\ncadence: P100Y\nsla: P100Y\nscheduled: false\nrequires_env: [DATASITES_TEST_KEY]\n"
+        "source: {id: s, name: s, url: 'https://x', license: CC0-1.0, commercial_ok: true, attribution: a}\n"
+        "schema: [{name: date, type: month}, {name: value, type: float}]\n"
+        "series: {t: T}\nlocations: {world: World}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATASITES_ROOT", str(root))
+    monkeypatch.delenv("DATASITES_TEST_KEY", raising=False)
+    assert cli.main(["run", "testsite", "--target", "local"]) == 0  # the schedule's form: skipped, never built
+    assert '"outcome": "manual"' in capsys.readouterr().out
+    cli.main(["run", "testsite/big", "--target", "local"])  # by name it is attempted (here it stops at credentials)
+    assert '"outcome": "needs-credentials"' in capsys.readouterr().out

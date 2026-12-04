@@ -113,6 +113,8 @@ class Contract:
     raw_archive_max_mb: int = 100
     requires_env: tuple[str, ...] = ()
     discontinued: bool = False
+    # false: site-wide runs (the schedule) skip it; only a run that names the dataset builds it
+    scheduled: bool = True
 
     @property
     def ref(self) -> str:
@@ -271,6 +273,7 @@ def parse_contract(site: str, data: dict[str, Any], where: str) -> Contract:
         raw_archive_max_mb=int(data.get("raw_archive_max_mb", 100)),
         requires_env=tuple(data.get("requires_env") or ()),
         discontinued=bool(data.get("discontinued", False)),
+        scheduled=bool(data.get("scheduled", True)),
     )
 
 

@@ -34,7 +34,7 @@ jobs:
   ingest:
     if: vars.INGEST_ENABLED == 'true' || github.event_name == 'workflow_dispatch' # the switch only gates the schedule
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.dataset && 300 || 120 }} # a run by name may build EJScreen (about an hour of range requests, with pauses on archive.org trouble)
     environment: ${{ inputs.target || 'production' }}
     defaults:
       run:
