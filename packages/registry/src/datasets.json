@@ -2470,24 +2470,24 @@
     "site": "healthdata",
     "id": "food-insecurity-states",
     "kind": "series",
-    "title": "Household food insecurity by state, 2010-2024 (derived from Census survey microdata)",
-    "description": "The share of households that were food insecure, and that had very low food security, in every state and the US, computed from the Census Bureau's December Current Population Survey Food Security Supplement the way USDA ERS computes it, with 90 percent margins of error: each year alone, and pooled over three years as ERS publishes state rates. For 2022-2024 the results equal ERS's published state table to every digit. USDA ended the survey after 2024.",
+    "title": "Household food insecurity by state, 2001-2024 (derived from Census survey microdata)",
+    "description": "The share of households that were food insecure, and that had very low food security, in every state and the US, computed from the Census Bureau's December Current Population Survey Food Security Supplement the way USDA ERS computes it, with 90 percent margins of error from 2010: each year alone, and pooled over three years as ERS publishes state rates. For 2022-2024 the results equal ERS's published state table to every digit, and for 2007-2009 its printed table after rounding. 2001-2009 have no margins of error (no replicate weights were released). USDA ended the survey after 2024.",
     "cadence": "P1Y",
     "check_every": "P30D",
     "sla": "P100Y",
     "discontinued": true,
     "needs_credentials": false,
     "source": {
-      "name": "U.S. Census Bureau, Current Population Survey Food Security Supplement, December 2010-2024 (public use and replicate weight files)",
+      "name": "U.S. Census Bureau, Current Population Survey Food Security Supplement, December 2001-2024 (public use files; replicate weight files from 2010; 2001-2009 as kept by NBER)",
       "publisher": "U.S. Census Bureau, for USDA Economic Research Service",
       "url": "https://www.census.gov/data/datasets/time-series/demo/cps/cps-supp_cps-repwgt/cps-food-security.html",
       "license": "LicenseRef-US-Government-Work",
       "commercial_ok": true,
-      "attribution": "Derived by datasites from the U.S. Census Bureau's Current Population Survey Food Security Supplement, December 2010-2024, public use and replicate weight files, following USDA ERS's method."
+      "attribution": "Derived by datasites from the U.S. Census Bureau's Current Population Survey Food Security Supplement, December 2001-2024, public use and replicate weight files (2001-2009 from the National Bureau of Economic Research's copies), following USDA ERS's method."
     },
     "series": {
       "annual": "One December survey",
-      "three-year": "Three December surveys pooled (ERS's method for state rates), dated by the last year"
+      "three-year": "Three December surveys pooled (ERS's method for state rates), dated by the last year; within 2001-2009 or within 2010-2024"
     },
     "locations": {
       "explicit": {
@@ -2537,8 +2537,8 @@
         "name": "food_insecure_moe",
         "type": "float",
         "unit": "percentage points",
-        "nullable": false,
-        "description": "90 percent margin of error of food_insecure"
+        "nullable": true,
+        "description": "90 percent margin of error of food_insecure (empty for 2001-2009)"
       },
       {
         "name": "very_low",
@@ -2551,8 +2551,8 @@
         "name": "very_low_moe",
         "type": "float",
         "unit": "percentage points",
-        "nullable": false,
-        "description": "90 percent margin of error of very_low"
+        "nullable": true,
+        "description": "90 percent margin of error of very_low (empty for 2001-2009)"
       }
     ],
     "key": [],

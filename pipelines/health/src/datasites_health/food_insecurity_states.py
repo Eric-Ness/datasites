@@ -1,15 +1,16 @@
 """healthdata/food-insecurity-states: household food insecurity by state, derived from the Census Bureau's December
-CPS Food Security Supplement microdata, 2010-2024, the way USDA ERS derives its state table.
+CPS Food Security Supplement microdata, 2001-2024, the way USDA ERS derives its state table.
 
 Series "annual" is each December's sample; "three-year" pools three Decembers (ERS's method for states; dated by the
-last year). See food_security.py for the derivation and how it was checked against ERS's published numbers.
+last year), within 2001-2009 or within 2010-2024. 2001-2009 have no replicate weights, so no margins of error. See
+food_security.py for the derivation and how it was checked against ERS's published numbers.
 """
 
 from __future__ import annotations
 
 import polars as pl
 
-from .food_security import PUB, REISSUED_WEIGHTS, REP, TRENDS, YEARS, estimates, read_trends, year_frame
+from .food_security import EARLY_YEARS, PUB, REISSUED_WEIGHTS, REP, TRENDS, YEARS, estimates, read_trends, year_frame
 
 RESOURCES = {
     **{f"pub-{y}": url for y, url in PUB.items()},
@@ -45,13 +46,15 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     ers = {r["year"]: r for r in read_trends(raw["trends"]).iter_rows(named=True)}
     parts, window = [], []
     for year in YEARS:
-        frame = year_frame(year, raw[f"pub-{year}"], raw[f"rep-{year}"])
+        frame = year_frame(year, raw[f"pub-{year}"], raw.get(f"rep-{year}"))
         annual = _rows(frame, "annual", year, year)
         us = annual.filter(location="usa").row(0, named=True)
         for k in ("food_insecure", "very_low"):
             if abs(us[k] - ers[year][k]) > TOLERANCE:
                 raise ValueError(f"food security {year}: national {k} {us[k]:.2f}, ERS published {ers[year][k]}")
         parts.append(annual)
+        if year == EARLY_YEARS[-1] + 1:
+            window = []  # windows never mix the public weights of 2001-2009 with the replicate files' of 2010-2024
         window = [*window[-2:], frame]
         if len(window) == 3:
             parts.append(_rows(pl.concat(window), "three-year", year - 2, year))
