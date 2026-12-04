@@ -29,8 +29,5 @@ def sahie(year: int, *, edit=lambda t: t) -> bytes:
     """sahie-{year}-csv.zip holding the excerpt as sahie_{year}.csv (optionally edited first)."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(
-            f"sahie_{year}.csv",
-            edit(text(f"sahie_{year}_excerpt.csv", "latin-1")).encode("latin-1"),
-        )
+        zf.writestr(f"sahie_{year}.csv", edit(text(f"sahie_{year}_excerpt.csv", "latin-1")).encode("latin-1"))
     return out.getvalue()
