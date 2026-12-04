@@ -24,6 +24,11 @@ function problems(doc, report) {
       const total = d.files.reduce((n, f) => n + f.bytes, 0);
       if (total !== d.estimated_bytes) out.push(`${d.id}: files add to ${total}, not ${d.estimated_bytes}`);
     }
+    const a = d.acquired;
+    if (a?.complete) {
+      if (!(a.files > 0 && a.bytes > 0 && a.verified)) out.push(`${d.id}: incomplete acquisition record`);
+      else if (!report.includes(`| ${a.files.toLocaleString("en-US")} | ${a.bytes.toLocaleString("en-US")} |`)) out.push(`${d.id}: the report's held table does not match`);
+    } else if (!a?.reason) out.push(`${d.id}: not acquired and no reason`);
     const start = report.indexOf(`<a id="${d.id}"></a>`);
     const section = start < 0 ? "" : report.slice(start, report.indexOf('<a id="', start + 1) < 0 ? undefined : report.indexOf('<a id="', start + 1));
     if (!section) out.push(`${d.id}: no report`);
@@ -41,8 +46,10 @@ if (process.argv.includes("--negative-control")) {
   const bad = structuredClone(doc);
   bad.datasets[2].claims[0].label = "probably";
   bad.datasets[3].files[0].bytes += 1;
+  bad.datasets[0].acquired.files += 1;
+  delete bad.datasets[8].acquired.reason;
   const caught = problems(bad, report.replaceAll("- **License:**", "- **Terms:**"));
-  for (const want of ["tri: unlabelled claim", "echo: files add to", "wqp: report lacks \"License\""]) {
+  for (const want of ["tri: unlabelled claim", "echo: files add to", "ejscreen: the report's held table", "wqp: not acquired and no reason", "wqp: report lacks \"License\""]) {
     check(caught.some((p) => p.startsWith(want)), `the check missed a planted fault: ${want}`);
   }
   console.log(`AT-RISK NEGATIVE CONTROL OK (${caught.length} planted problems caught)`);
