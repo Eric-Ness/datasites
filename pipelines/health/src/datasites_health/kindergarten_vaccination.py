@@ -48,12 +48,7 @@ VACCINES = {
     ("Exemption", "Medical Exemption"): "exemption-medical",
     ("Exemption", "Non-Medical Exemption"): "exemption-nonmedical",
 }
-DROPPED = {
-    "NY-City of New York",
-    "NY-Rest of state",
-    "TX-City of Houston",
-    "U.S. Median",
-}
+DROPPED = {"NY-City of New York", "NY-Rest of state", "TX-City of Houston", "U.S. Median"}
 STATUS = {"NA": "not-available", "NREQ": "not-required", "NR": "not-reported"}
 WHAT = "SchoolVaxView ijqb-a7ye"
 
@@ -61,13 +56,9 @@ WHAT = "SchoolVaxView ijqb-a7ye"
 def number(df: pl.DataFrame, column: str) -> pl.Expr:
     """A numeric column (commas allowed, blank is null); other text stops the run."""
     parsed = pl.col(column).str.replace_all(",", "").cast(pl.Float64, strict=False)
-    bad = df.filter(
-        parsed.is_null() & pl.col(column).is_not_null() & (pl.col(column) != "")
-    )
+    bad = df.filter(parsed.is_null() & pl.col(column).is_not_null() & (pl.col(column) != ""))
     if len(bad):
-        raise ValueError(
-            f"{WHAT}: non-numeric {column} values {bad[column].unique().to_list()[:5]}"
-        )
+        raise ValueError(f"{WHAT}: non-numeric {column} values {bad[column].unique().to_list()[:5]}")
     return parsed
 
 
@@ -75,9 +66,7 @@ def whole(df: pl.DataFrame, column: str) -> pl.Expr:
     values = number(df, column)
     frac = df.filter(values.is_not_null() & (values != values.round(0)))
     if len(frac):
-        raise ValueError(
-            f"{WHAT}: fractional {column} values {frac[column].head(3).to_list()}"
-        )
+        raise ValueError(f"{WHAT}: fractional {column} values {frac[column].head(3).to_list()}")
     return values.cast(pl.Int64)
 
 
@@ -86,35 +75,22 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     if df.columns != COLUMNS:
         missing = [c for c in COLUMNS if c not in df.columns]
         extra = [c for c in df.columns if c not in COLUMNS]
-        raise ValueError(
-            f"{WHAT}: columns changed (missing {missing}, unexpected {extra})"
-        )
+        raise ValueError(f"{WHAT}: columns changed (missing {missing}, unexpected {extra})")
     df = df.with_columns(pl.col(c).str.strip_chars().fill_null("") for c in df.columns)
 
-    pairs = sorted(
-        set(zip(df["Vaccine/Exemption"], df["Dose"], strict=True)) - set(VACCINES)
-    )
+    pairs = sorted(set(zip(df["Vaccine/Exemption"], df["Dose"], strict=True)) - set(VACCINES))
     if pairs:
         raise ValueError(f"{WHAT}: unknown vaccine and dose {pairs}")
     years = df.filter(~pl.col("School Year").str.contains(r"^\d{4}-\d{2}$"))
     if len(years):
-        raise ValueError(
-            f"{WHAT}: unexpected school years {years['School Year'].unique().to_list()[:5]}"
-        )
+        raise ValueError(f"{WHAT}: unexpected school years {years['School Year'].unique().to_list()[:5]}")
     bad_years = df.filter(
-        (pl.col("School Year").str.slice(0, 4).cast(pl.Int32) + 1) % 100
-        != pl.col("School Year").str.slice(5, 2).cast(pl.Int32)
+        (pl.col("School Year").str.slice(0, 4).cast(pl.Int32) + 1) % 100 != pl.col("School Year").str.slice(5, 2).cast(pl.Int32)
     )
     if len(bad_years):
-        raise ValueError(
-            f"{WHAT}: school years that don't run one year {bad_years['School Year'].unique().to_list()[:5]}"
-        )
+        raise ValueError(f"{WHAT}: school years that don't run one year {bad_years['School Year'].unique().to_list()[:5]}")
 
-    states = {
-        loc["name"]: loc_id
-        for loc_id, loc in geo.load().items()
-        if loc["level"] == "us-state"
-    }
+    states = {loc["name"]: loc_id for loc_id, loc in geo.load().items() if loc["level"] == "us-state"}
     places = {**states, "United States": "usa"}
     unknown = sorted(set(df["Geography"]) - set(places) - DROPPED)
     if unknown:
@@ -126,47 +102,22 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     parsed = estimate.cast(pl.Float64, strict=False)
     odd = df.filter(parsed.is_null() & ~code.is_in(list(STATUS)))
     if len(odd):
-        raise ValueError(
-            f"{WHAT}: unknown estimate codes {odd['Estimate (%)'].unique().to_list()[:5]}"
-        )
+        raise ValueError(f"{WHAT}: unknown estimate codes {odd['Estimate (%)'].unique().to_list()[:5]}")
 
     survey = pl.col("Survey Type").str.replace_all(r"\s+", " ").str.strip_chars()
     out = df.with_columns(
-        (pl.col("Vaccine/Exemption") + "|" + pl.col("Dose"))
-        .replace_strict({f"{v}|{d}": s for (v, d), s in VACCINES.items()})
-        .alias("series"),
+        (pl.col("Vaccine/Exemption") + "|" + pl.col("Dose")).replace_strict({f"{v}|{d}": s for (v, d), s in VACCINES.items()}).alias("series"),
         pl.col("Geography").replace_strict(places).alias("location"),
         pl.col("School Year").str.slice(0, 4).alias("date"),
         pl.col("School Year").alias("school_year"),
         parsed.alias("estimate"),
-        pl.when(parsed.is_not_null())
-        .then(pl.lit("reported"))
-        .otherwise(code.replace_strict(STATUS, default=None))
-        .alias("status"),
+        pl.when(parsed.is_not_null()).then(pl.lit("reported")).otherwise(code.replace_strict(STATUS, default=None)).alias("status"),
         whole(df, "Population Size").alias("kindergartners"),
         number(df, "Percent Surveyed").alias("percent_surveyed"),
         whole(df, "Number of Exemptions").alias("exemptions"),
-        pl.when(survey.is_in(["", "NA", "NaN"]))
-        .then(None)
-        .otherwise(survey)
-        .alias("survey_type"),
-        (
-            pl.col("Footnotes").str.contains("≥", literal=True)
-            | pl.col("Footnotes").str.contains(">=", literal=True)
-        ).alias("all_vaccines"),
-    ).select(
-        "series",
-        "location",
-        "date",
-        "school_year",
-        "estimate",
-        "status",
-        "kindergartners",
-        "percent_surveyed",
-        "exemptions",
-        "survey_type",
-        "all_vaccines",
-    )
+        pl.when(survey.is_in(["", "NA", "NaN"])).then(None).otherwise(survey).alias("survey_type"),
+        (pl.col("Footnotes").str.contains("≥", literal=True) | pl.col("Footnotes").str.contains(">=", literal=True)).alias("all_vaccines"),
+    ).select("series", "location", "date", "school_year", "estimate", "status", "kindergartners", "percent_surveyed", "exemptions", "survey_type", "all_vaccines")
 
     dupes = out.select("series", "location", "date").is_duplicated().sum()
     if dupes:

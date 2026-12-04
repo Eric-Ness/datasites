@@ -22,9 +22,7 @@ import zipfile
 
 import polars as pl
 
-BASE = (
-    "https://www2.census.gov/programs-surveys/sahie/datasets/time-series/estimates-acs"
-)
+BASE = "https://www2.census.gov/programs-surveys/sahie/datasets/time-series/estimates-acs"
 FIRST_YEAR = 2008
 FILE = re.compile(r"\bsahie-(\d{4})-csv\.zip\b")
 NAME = re.compile(r"^sahie-(\d{4})$")
@@ -49,9 +47,7 @@ def resources(ctx) -> dict[str, str]:
     listing = ctx.get(f"{BASE}/").decode("utf-8", "replace")
     years = sorted({int(y) for y in FILE.findall(listing) if int(y) >= FIRST_YEAR})
     if not years or years[0] != FIRST_YEAR:
-        raise ValueError(
-            f"SAHIE directory: expected yearly files from {FIRST_YEAR}, found {years[:3]}"
-        )
+        raise ValueError(f"SAHIE directory: expected yearly files from {FIRST_YEAR}, found {years[:3]}")
     missing = sorted(set(range(FIRST_YEAR, years[-1] + 1)) - set(years))
     if missing:
         raise ValueError(f"SAHIE directory: yearly files missing for {missing}")
@@ -62,26 +58,16 @@ def read_year(body: bytes, year: int) -> pl.DataFrame:
     with zipfile.ZipFile(io.BytesIO(body)) as zf:
         names = [n for n in zf.namelist() if n.lower().endswith(".csv")]
         if names != [f"sahie_{year}.csv"]:
-            raise ValueError(
-                f"SAHIE {year}: expected sahie_{year}.csv in the zip, found {zf.namelist()}"
-            )
+            raise ValueError(f"SAHIE {year}: expected sahie_{year}.csv in the zip, found {zf.namelist()}")
         text = zf.read(names[0]).decode("latin-1")
     start = text.find(f"\n{HEADER}")
     if start < 0:
         raise ValueError(f"SAHIE {year}: the column header changed (expected {HEADER})")
-    df = pl.read_csv(
-        io.StringIO(text[start + 1 :]),
-        infer_schema_length=0,
-        truncate_ragged_lines=True,
-    )
-    df = df.select(HEADER.split(",")).with_columns(
-        pl.col(c).str.strip_chars() for c in HEADER.split(",")
-    )
+    df = pl.read_csv(io.StringIO(text[start + 1 :]), infer_schema_length=0, truncate_ragged_lines=True)
+    df = df.select(HEADER.split(",")).with_columns(pl.col(c).str.strip_chars() for c in HEADER.split(","))
     years = set(df["year"].unique())
     if years != {str(year)}:
-        raise ValueError(
-            f"SAHIE {year}: rows for years {sorted(years)} in sahie_{year}.csv"
-        )
+        raise ValueError(f"SAHIE {year}: rows for years {sorted(years)} in sahie_{year}.csv")
     return df
 
 
@@ -94,9 +80,7 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
         df = read_year(raw[name], int(m.group(1)))
         versions = set(df["version"].fill_null("").unique())
         if versions - {"", "Original", "Updated"}:
-            raise ValueError(
-                f"SAHIE {m.group(1)}: unexpected versions {sorted(versions)}"
-            )
+            raise ValueError(f"SAHIE {m.group(1)}: unexpected versions {sorted(versions)}")
         if "Updated" in versions:
             df = df.filter(pl.col("version") == "Updated")
         df = df.filter(
@@ -110,14 +94,9 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     if not frames:
         raise ValueError("SAHIE: no yearly files")
     df = pl.concat(frames)
-    bad = df.filter(
-        ~pl.col("statefips").str.contains(r"^\d{2}$")
-        | ~pl.col("countyfips").str.contains(r"^\d{3}$")
-    )
+    bad = df.filter(~pl.col("statefips").str.contains(r"^\d{2}$") | ~pl.col("countyfips").str.contains(r"^\d{3}$"))
     if len(bad):
-        raise ValueError(
-            f"SAHIE: unexpected FIPS codes {bad.select('statefips', 'countyfips').head(5).rows()}"
-        )
+        raise ValueError(f"SAHIE: unexpected FIPS codes {bad.select('statefips', 'countyfips').head(5).rows()}")
     location = (
         pl.when(pl.col("geocat") == "40")
         .then(pl.lit("us-state-fips-") + pl.col("statefips"))
@@ -126,23 +105,10 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     values = []
     for source, column in VALUES.items():
         parsed = pl.col(source).cast(pl.Float64, strict=False)
-        junk = df.filter(
-            parsed.is_null()
-            & pl.col(source).is_not_null()
-            & ~pl.col(source).is_in(["", ".", "N/A"])
-        )
+        junk = df.filter(parsed.is_null() & pl.col(source).is_not_null() & ~pl.col(source).is_in(["", ".", "N/A"]))
         if len(junk):
-            raise ValueError(
-                f"SAHIE: non-numeric {source} values {junk[source].unique().to_list()[:5]}"
-            )
-        values.append(
-            (
-                parsed.cast(pl.Int64)
-                if column
-                in ("uninsured", "uninsured_moe", "population", "population_moe")
-                else parsed
-            ).alias(column)
-        )
+            raise ValueError(f"SAHIE: non-numeric {source} values {junk[source].unique().to_list()[:5]}")
+        values.append((parsed.cast(pl.Int64) if column in ("uninsured", "uninsured_moe", "population", "population_moe") else parsed).alias(column))
     out = df.select(
         pl.col("agecat").replace_strict(AGES).alias("series"),
         location.alias("location"),
@@ -151,24 +117,14 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     )
     from datasites_core import geo
 
-    states = {
-        f"us-state-fips-{loc['fips']}": loc_id
-        for loc_id, loc in geo.load().items()
-        if loc["level"] == "us-state"
-    }
-    unknown = sorted(
-        set(
-            out.filter(pl.col("location").str.starts_with("us-state-fips-"))["location"]
-        )
-        - set(states)
-    )
+    states = {f"us-state-fips-{loc['fips']}": loc_id for loc_id, loc in geo.load().items() if loc["level"] == "us-state"}
+    unknown = sorted(set(out.filter(pl.col("location").str.starts_with("us-state-fips-"))["location"]) - set(states))
     if unknown:
         raise ValueError(f"SAHIE: state codes not in the registry: {unknown}")
     out = out.with_columns(pl.col("location").replace(states))
     # Census: Kalawao's values "should be considered N/A or missing".
     out = out.with_columns(
-        pl.when(pl.col("location") == KALAWAO).then(None).otherwise(pl.col(c)).alias(c)
-        for c in VALUES.values()
+        pl.when(pl.col("location") == KALAWAO).then(None).otherwise(pl.col(c)).alias(c) for c in VALUES.values()
     )
     dupes = out.select("series", "location", "date").is_duplicated().sum()
     if dupes:
