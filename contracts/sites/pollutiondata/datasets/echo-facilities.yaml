@@ -1,0 +1,96 @@
+id: echo-facilities
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: Facilities with an EPA enforcement or compliance record (ECHO)
+description: >-
+  Every facility in EPA's Enforcement and Compliance History Online (ECHO) with an inspection, an enforcement action,
+  a penalty, a federal case, a quarter in noncompliance or a current violation, about 340,000 of the 3.2 million ECHO
+  tracks: where it is, which programs regulate it (air, water, hazardous waste, drinking water, toxics release,
+  greenhouse gas), its compliance status and history, and counts, dates and dollars of inspections, actions and
+  penalties over the last five years, as EPA published them.
+pipeline: datasites_pollution.echo_facilities
+check_every: P30D                # monthly, as decided for ECHO (2026-12-02); EPA rewrites the file weekly
+cadence: P7D
+sla: P60D
+source:
+  id: epa-echo
+  name: EPA ECHO Exporter (echo_exporter.zip)
+  publisher: US Environmental Protection Agency, Office of Enforcement and Compliance Assurance
+  url: https://echo.epa.gov/tools/data-downloads
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of a US federal agency (17 USC 105)
+  attribution: >-
+    US Environmental Protection Agency, Enforcement and Compliance History Online (ECHO), ECHO Exporter,
+    https://echo.epa.gov/tools/data-downloads.
+key: [facility_id]
+partition: state
+# Read with care (EPA's ECHO Exporter documentation says the same):
+# - A snapshot: EPA replaces the file each week and keeps no dated copies. Counts and statuses cover the last five years
+#   (three years for compliance_history_3yr, one character per quarter: _ no violation, V violation, S significant).
+# - facility_id is the FRS registry id, or for the 15,000 facilities without one, their first program id.
+# - Facilities with no inspection, action, penalty, case or violation are left out (about 2.9 million); the whole file
+#   is kept in the raw archive.
+# - state is EPA's FAC_STATE, which includes territories, tribal and foreign codes; "none" where it is blank.
+schema:
+  - { name: facility_id, type: str, description: "FRS registry id, or the first program id where there is none" }
+  - { name: registry_id, type: str, nullable: true, description: EPA Facility Registry Service id }
+  - { name: state, type: str, description: "Two-letter state, territory or other code EPA records; none where blank" }
+  - { name: name, type: str, nullable: true, description: Facility name }
+  - { name: street, type: str, nullable: true, description: Street address }
+  - { name: city, type: str, nullable: true, description: City }
+  - { name: zip, type: str, nullable: true, description: ZIP code }
+  - { name: county_name, type: str, nullable: true, description: County name }
+  - { name: county_fips, type: str, nullable: true, description: 5-digit county FIPS code }
+  - { name: epa_region, type: str, nullable: true, description: EPA region (01-10) }
+  - { name: latitude, type: float, nullable: true, description: Latitude (FRS reference point) }
+  - { name: longitude, type: float, nullable: true, description: Longitude (FRS reference point) }
+  - { name: federal, type: bool, description: Federal facility }
+  - { name: indian_country, type: bool, description: In Indian country }
+  - { name: major, type: bool, description: Major facility in at least one program }
+  - { name: active, type: bool, description: Active in at least one program }
+  - { name: air, type: bool, description: Regulated under the Clean Air Act }
+  - { name: water, type: bool, description: Has a Clean Water Act (NPDES) permit }
+  - { name: drinking_water, type: bool, description: A Safe Drinking Water Act public water system }
+  - { name: hazardous_waste, type: bool, description: Regulated under RCRA (hazardous waste) }
+  - { name: toxics_release, type: bool, description: Reports to the Toxics Release Inventory }
+  - { name: greenhouse_gas, type: bool, description: Reports to the Greenhouse Gas Reporting Program }
+  - { name: inspections, type: int, nullable: true, description: Inspections and evaluations in five years }
+  - { name: informal_actions, type: int, nullable: true, description: Informal enforcement actions in five years }
+  - { name: formal_actions, type: int, nullable: true, description: Formal enforcement actions in five years }
+  - { name: penalties, type: int, nullable: true, description: Penalties assessed in five years }
+  - { name: quarters_in_noncompliance, type: int, nullable: true, description: Quarters in noncompliance of the last 12 }
+  - { name: programs_with_significant_noncompliance, type: int, nullable: true, description: Programs with significant noncompliance now }
+  - { name: federal_cases, type: int, nullable: true, description: Federal enforcement cases in five years }
+  - { name: total_penalties, type: float, unit: USD, nullable: true, description: Penalties assessed in five years }
+  - { name: last_penalty, type: float, unit: USD, nullable: true, description: Amount of the latest penalty }
+  - { name: last_inspection, type: date, nullable: true, description: Date of the latest inspection }
+  - { name: last_informal_action, type: date, nullable: true, description: Date of the latest informal action }
+  - { name: last_formal_action, type: date, nullable: true, description: Date of the latest formal action }
+  - { name: last_penalty_date, type: date, nullable: true, description: Date of the latest penalty }
+  - { name: last_federal_case, type: date, nullable: true, description: Date of the latest federal case }
+  - { name: compliance_status, type: str, nullable: true, description: "Overall status: No Violation Identified, Violation Identified, Significant Violation, ..." }
+  - { name: compliance_history_3yr, type: str, nullable: true, description: "Twelve quarters, oldest first, one character each" }
+  - { name: air_compliance_status, type: str, nullable: true, description: Clean Air Act status }
+  - { name: water_compliance_status, type: str, nullable: true, description: Clean Water Act status }
+  - { name: hazardous_waste_compliance_status, type: str, nullable: true, description: RCRA status }
+  - { name: drinking_water_compliance_status, type: str, nullable: true, description: Safe Drinking Water Act status }
+  - { name: federal_case_penalties, type: float, unit: USD, nullable: true, description: Penalties in federal cases }
+  - { name: tri_releases_transfers, type: float, unit: pounds, nullable: true, description: TRI releases and transfers, latest year }
+  - { name: ghg_co2e, type: float, unit: metric tons CO2e, nullable: true, description: Greenhouse gas emissions, latest year }
+  - { name: naics_codes, type: str, nullable: true, description: NAICS codes, space-separated }
+  - { name: sic_codes, type: str, nullable: true, description: SIC codes, space-separated }
+  - { name: air_ids, type: str, nullable: true, description: Clean Air Act program ids }
+  - { name: npdes_ids, type: str, nullable: true, description: NPDES permit ids }
+  - { name: rcra_ids, type: str, nullable: true, description: RCRA handler ids }
+  - { name: sdwa_ids, type: str, nullable: true, description: Public water system ids }
+  - { name: tri_ids, type: str, nullable: true, description: TRI facility ids }
+  - { name: ghg_ids, type: str, nullable: true, description: GHGRP facility ids }
+  - { name: case_ids, type: str, nullable: true, description: Federal enforcement case ids }
+checks:
+  min_rows: 250000
+  rows_min_ratio: 0.8
+  ranges:
+    latitude: [-90, 90]
+    longitude: [-180, 180]
+    total_penalties: [0, 1.0e+11]
+  newest_not_older: false
