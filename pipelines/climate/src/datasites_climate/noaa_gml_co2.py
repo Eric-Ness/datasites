@@ -22,13 +22,17 @@ NOAA_ERA_START = "1974-05"
 
 def normalize(_name: str, body: bytes) -> bytes:
     """Drop the '# File Creation:' line, which changes on every regeneration even when the data doesn't."""
-    return b"\n".join(line for line in body.split(b"\n") if not line.startswith(b"# File Creation"))
+    return b"\n".join(
+        line for line in body.split(b"\n") if not line.startswith(b"# File Creation")
+    )
 
 
 def _read(body: bytes) -> pl.DataFrame:
     df = pl.read_csv(io.BytesIO(body), comment_prefix="#")
     return df.with_columns(
-        pl.format("{}-{}", pl.col("year"), pl.col("month").cast(pl.Utf8).str.zfill(2)).alias("date")
+        pl.format(
+            "{}-{}", pl.col("year"), pl.col("month").cast(pl.Utf8).str.zfill(2)
+        ).alias("date")
     )
 
 
@@ -39,9 +43,13 @@ def _positive(col: str) -> pl.Expr:
 def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     mlo = _read(raw["noaa-mlo"])
     noaa_era = pl.col("date") >= NOAA_ERA_START
-    interpolated = pl.when(noaa_era).then(pl.col("sdev") < 0).otherwise(None).alias("interpolated")
+    interpolated = (
+        pl.when(noaa_era).then(pl.col("sdev") < 0).otherwise(None).alias("interpolated")
+    )
     # NOAA reports 0.00 uncertainty for interpolated months; that isn't a real uncertainty.
-    mlo_unc = pl.when(noaa_era & (pl.col("sdev") >= 0)).then(_positive("unc")).otherwise(None)
+    mlo_unc = (
+        pl.when(noaa_era & (pl.col("sdev") >= 0)).then(_positive("unc")).otherwise(None)
+    )
 
     mlo_average = mlo.select(
         pl.lit("average").alias("series"),

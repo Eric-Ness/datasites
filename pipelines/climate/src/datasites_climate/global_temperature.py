@@ -28,8 +28,26 @@ REGIONS = {  # location id -> (GISTEMP table, HadCRUT region)
     "sh": ("SH", "southern_hemisphere"),
 }
 BASELINES = {"gistemp": "1951-1980", "hadcrut5": "1961-1990"}
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-HADCRUT_COLUMNS = ["Time", "Anomaly (deg C)", "Lower confidence limit (2.5%)", "Upper confidence limit (97.5%)"]
+MONTHS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+]
+HADCRUT_COLUMNS = [
+    "Time",
+    "Anomaly (deg C)",
+    "Lower confidence limit (2.5%)",
+    "Upper confidence limit (97.5%)",
+]
 
 RESOURCES = {
     **{f"gistemp-{loc}": GISTEMP.format(region=g) for loc, (g, _h) in REGIONS.items()},
@@ -51,7 +69,9 @@ def gistemp(body: bytes, location: str) -> pl.DataFrame:
     df = pl.read_csv(io.StringIO(table), null_values=["***"], infer_schema=False)
     missing = [c for c in ["Year", *MONTHS] if c not in df.columns]
     if missing:
-        raise ValueError(f"GISTEMP {location}: columns {missing} missing (header is {df.columns})")
+        raise ValueError(
+            f"GISTEMP {location}: columns {missing} missing (header is {df.columns})"
+        )
     long = (
         df.select("Year", *MONTHS)
         .unpivot(index="Year", variable_name="month", value_name="text")
@@ -59,9 +79,14 @@ def gistemp(body: bytes, location: str) -> pl.DataFrame:
             pl.format(
                 "{}-{}",
                 pl.col("Year").cast(pl.Int32, strict=True),
-                pl.col("month").replace_strict({m: f"{i + 1:02d}" for i, m in enumerate(MONTHS)}),
+                pl.col("month").replace_strict(
+                    {m: f"{i + 1:02d}" for i, m in enumerate(MONTHS)}
+                ),
             ).alias("date"),
-            pl.col("text").str.strip_chars().cast(pl.Float64, strict=True).alias("value"),
+            pl.col("text")
+            .str.strip_chars()
+            .cast(pl.Float64, strict=True)
+            .alias("value"),
         )
         .sort("date")
     )
@@ -79,8 +104,15 @@ def gistemp(body: bytes, location: str) -> pl.DataFrame:
 def hadcrut(body: bytes, location: str) -> pl.DataFrame:
     df = pl.read_csv(io.BytesIO(body), infer_schema=False)
     if df.columns != HADCRUT_COLUMNS:
-        raise ValueError(f"HadCRUT5 {location}: header is {df.columns}, expected {HADCRUT_COLUMNS}")
-    number = lambda col: pl.col(col).str.strip_chars().cast(pl.Float64, strict=True).fill_nan(None)  # noqa: E731
+        raise ValueError(
+            f"HadCRUT5 {location}: header is {df.columns}, expected {HADCRUT_COLUMNS}"
+        )
+    number = (
+        lambda col: pl.col(col)
+        .str.strip_chars()
+        .cast(pl.Float64, strict=True)
+        .fill_nan(None)
+    )  # noqa: E731
     long = df.select(
         pl.col("Time").alias("date"),
         number("Anomaly (deg C)").alias("value"),
@@ -89,7 +121,9 @@ def hadcrut(body: bytes, location: str) -> pl.DataFrame:
     ).sort("date")
     bad = long.filter(~pl.col("date").str.contains(r"^\d{4}-(0[1-9]|1[0-2])$"))
     if len(bad):
-        raise ValueError(f"HadCRUT5 {location}: unexpected Time value {bad['date'][0]!r}")
+        raise ValueError(
+            f"HadCRUT5 {location}: unexpected Time value {bad['date'][0]!r}"
+        )
     return _drop_unobserved(long).select(
         pl.lit("hadcrut5").alias("series"),
         pl.lit(location).alias("location"),
@@ -103,5 +137,6 @@ def hadcrut(body: bytes, location: str) -> pl.DataFrame:
 
 def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     return pl.concat(
-        [gistemp(raw[f"gistemp-{loc}"], loc) for loc in REGIONS] + [hadcrut(raw[f"hadcrut5-{loc}"], loc) for loc in REGIONS]
+        [gistemp(raw[f"gistemp-{loc}"], loc) for loc in REGIONS]
+        + [hadcrut(raw[f"hadcrut5-{loc}"], loc) for loc in REGIONS]
     )

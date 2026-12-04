@@ -41,13 +41,25 @@ ARCHIVED = [
     ("21.21", "2025-01-10", "events-US-1980-2024-Q4.csv", "edead6d7f2be85186b67150e2eddca2e836246d0587186d6619481f2e4b175f8"),
 ]  # fmt: skip
 RELEASES: dict[str, tuple[str | None, str, str]] = {
-    **{v: (day, f"{ROOT}/{v}/data/0-data/{name}", sha) for v, day, name, sha in ARCHIVED},
-    "website": (None, WEBSITE, "fbe9bbcba93bd90e8e49aed9ca6f93869c5d136b1903ea00c50f8bc9ef36b976"),
+    **{
+        v: (day, f"{ROOT}/{v}/data/0-data/{name}", sha)
+        for v, day, name, sha in ARCHIVED
+    },
+    "website": (
+        None,
+        WEBSITE,
+        "fbe9bbcba93bd90e8e49aed9ca6f93869c5d136b1903ea00c50f8bc9ef36b976",
+    ),
 }
 RESOURCES = {release: url for release, (_, url, _) in RELEASES.items()}
 
 START = ["Name", "Disaster", "Begin Date", "End Date"]
-WITH_UNADJUSTED = [*START, "CPI-Adjusted Cost", "Unadjusted Cost", "Deaths"]  # from 19.19
+WITH_UNADJUSTED = [
+    *START,
+    "CPI-Adjusted Cost",
+    "Unadjusted Cost",
+    "Deaths",
+]  # from 19.19
 ADJUSTED_ONLY = [*START, "Total CPI-Adjusted Cost (Millions of Dollars)", "Deaths"]
 SCHEMA = {
     "release": pl.Utf8, "event": pl.Int64, "released": pl.Utf8, "name": pl.Utf8, "disaster": pl.Utf8,
@@ -94,6 +106,8 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     for release, (_, url, sha) in RELEASES.items():
         got = hashlib.sha256(raw[release]).hexdigest()
         if got != sha:
-            raise ValueError(f"{url}: SHA-256 {got}, expected {sha}; NOAA's final file has changed, so review it before publishing")
+            raise ValueError(
+                f"{url}: SHA-256 {got}, expected {sha}; NOAA's final file has changed, so review it before publishing"
+            )
         rows += read_release(release, raw[release])
     return pl.DataFrame(rows, schema=SCHEMA)

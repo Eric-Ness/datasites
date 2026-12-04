@@ -47,7 +47,11 @@ def _registry_countries() -> dict[str, str]:
     """Registry country id -> ISO alpha-2."""
     from datasites_core import geo
 
-    return {loc_id: loc["iso2"] for loc_id, loc in geo.load().items() if loc["level"] == "country"}
+    return {
+        loc_id: loc["iso2"]
+        for loc_id, loc in geo.load().items()
+        if loc["level"] == "country"
+    }
 
 
 def capitals(places: bytes) -> pl.DataFrame:
@@ -62,12 +66,16 @@ def capitals(places: bytes) -> pl.DataFrame:
         if location not in countries:
             continue  # KOS, SOL: no ISO 3166 code
         if p.get("ISO_A2") not in ("-99", None) and p["ISO_A2"] != countries[location]:
-            raise ValueError(f"{p['NAME']}: ADM0_A3 {p['ADM0_A3']} disagrees with ISO_A2 {p['ISO_A2']}")
+            raise ValueError(
+                f"{p['NAME']}: ADM0_A3 {p['ADM0_A3']} disagrees with ISO_A2 {p['ISO_A2']}"
+            )
         lon, lat = feature["geometry"]["coordinates"][:2]
         rows.append(
             {
                 "location": location,
-                "capital": " ".join(str(p["NAME"]).split()),  # NE writes "Washington,  D.C."
+                "capital": " ".join(
+                    str(p["NAME"]).split()
+                ),  # NE writes "Washington,  D.C."
                 "latitude": round(float(lat), 4),
                 "longitude": round(float(lon), 4),
                 "preferred": p.get("ADM0CAP") == 1 and not p.get("CAPALT"),
@@ -78,7 +86,10 @@ def capitals(places: bytes) -> pl.DataFrame:
         raise ValueError("no Admin-0 capitals in the Natural Earth file")
     return (
         pl.DataFrame(rows)
-        .sort(["location", "preferred", "population", "capital"], descending=[False, True, True, False])
+        .sort(
+            ["location", "preferred", "population", "capital"],
+            descending=[False, True, True, False],
+        )
         .unique("location", keep="first", maintain_order=True)
         .select("location", "capital", "latitude", "longitude")
     )
@@ -101,7 +112,9 @@ def collect(ctx) -> dict[str, bytes]:
     places = ctx.get(PLACES_URL)
     out = {"places": places}
     end = ctx.now.year
-    for i, row in enumerate(capitals(places).iter_rows(named=True)):  # one request per capital, not per row
+    for i, row in enumerate(
+        capitals(places).iter_rows(named=True)
+    ):  # one request per capital, not per row
         if i:
             time.sleep(REQUEST_DELAY_S)
         try:
@@ -130,21 +143,32 @@ def _point(body: bytes, row: dict) -> pl.DataFrame:
     doc = json.loads(body)
     header, units = doc.get("header", {}), doc.get("parameters", {})
     if "properties" not in doc:
-        raise ValueError(f"{row['location']}: POWER returned no data: {doc.get('messages')}")
+        raise ValueError(
+            f"{row['location']}: POWER returned no data: {doc.get('messages')}"
+        )
     lon, lat = doc["geometry"]["coordinates"][:2]
     if abs(lon - row["longitude"]) > 0.01 or abs(lat - row["latitude"]) > 0.01:
-        raise ValueError(f"{row['location']}: response is for ({lat}, {lon}), not {row['capital']}")
+        raise ValueError(
+            f"{row['location']}: response is for ({lat}, {lon}), not {row['capital']}"
+        )
     fill = header.get("fill_value", -999.0)
     frames = []
     for series, param in PARAMETERS.items():
         if units.get(param, {}).get("units") != UNITS[param]:
-            raise ValueError(f"{row['location']}: {param} units are {units.get(param)}, expected {UNITS[param]}")
-        values = doc["properties"]["parameter"][param]  # {"198101": 2.42, ..., "198113": annual}
+            raise ValueError(
+                f"{row['location']}: {param} units are {units.get(param)}, expected {UNITS[param]}"
+            )
+        values = doc["properties"]["parameter"][
+            param
+        ]  # {"198101": 2.42, ..., "198113": annual}
         frames.append(
             pl.DataFrame(
                 {"key": list(values.keys()), "raw": list(values.values())},
                 schema={"key": pl.Utf8, "raw": pl.Float64},
-            ).with_columns(pl.lit(series).alias("series"), pl.lit(fill, dtype=pl.Float64).alias("fill"))
+            ).with_columns(
+                pl.lit(series).alias("series"),
+                pl.lit(fill, dtype=pl.Float64).alias("fill"),
+            )
         )
     return pl.concat(frames).with_columns(
         pl.lit(row["location"]).alias("location"),
@@ -159,7 +183,12 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
     missing = [loc for loc in caps["location"] if f"power-{loc}" not in raw]
     if missing:
         raise ValueError(f"no POWER response for {missing[:10]}")
-    points = pl.concat([_point(raw[f"power-{row['location']}"], row) for row in caps.iter_rows(named=True)])
+    points = pl.concat(
+        [
+            _point(raw[f"power-{row['location']}"], row)
+            for row in caps.iter_rows(named=True)
+        ]
+    )
 
     year = pl.col("key").str.slice(0, 4).cast(pl.Int32, strict=True)
     month = pl.col("key").str.slice(4, 2).cast(pl.Int8, strict=True)
@@ -168,9 +197,16 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
         .with_columns(
             year.alias("year"),
             month.alias("month"),
-            pl.when(pl.col("raw") == pl.col("fill")).then(None).otherwise(pl.col("raw")).alias("value"),
+            pl.when(pl.col("raw") == pl.col("fill"))
+            .then(None)
+            .otherwise(pl.col("raw"))
+            .alias("value"),
         )
-        .with_columns(pl.format("{}-{}", "year", pl.col("month").cast(pl.Utf8).str.zfill(2)).alias("date"))
+        .with_columns(
+            pl.format(
+                "{}-{}", "year", pl.col("month").cast(pl.Utf8).str.zfill(2)
+            ).alias("date")
+        )
     )
     bad = table.filter((pl.col("month") < 1) | (pl.col("month") > 12))
     if len(bad):
@@ -178,7 +214,10 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
 
     place = ["series", "location"]
     # Months after the last reported one are fill values for the future, not gaps.
-    table = table.filter(pl.col("date") <= pl.col("date").filter(pl.col("value").is_not_null()).max().over(place))
+    table = table.filter(
+        pl.col("date")
+        <= pl.col("date").filter(pl.col("value").is_not_null()).max().over(place)
+    )
 
     in_normal = pl.col("year").is_between(NORMAL_FIRST, NORMAL_LAST)
     normal_values = pl.col("value").filter(in_normal)
@@ -188,17 +227,18 @@ def transform(raw: dict[str, bytes]) -> pl.DataFrame:
         .otherwise(None)
         .round(2)
     )
-    return (
-        table.with_columns(normal.alias("normal"))
-        .select(
-            *place,
-            "date",
-            "value",
-            "normal",
-            (pl.col("value") - pl.col("normal")).round(2).alias("anomaly"),
-            pl.col("value").rank(method="min", descending=True).over([*place, "month"]).cast(pl.Int32).alias("rank"),
-            "capital",
-            "latitude",
-            "longitude",
-        )
+    return table.with_columns(normal.alias("normal")).select(
+        *place,
+        "date",
+        "value",
+        "normal",
+        (pl.col("value") - pl.col("normal")).round(2).alias("anomaly"),
+        pl.col("value")
+        .rank(method="min", descending=True)
+        .over([*place, "month"])
+        .cast(pl.Int32)
+        .alias("rank"),
+        "capital",
+        "latitude",
+        "longitude",
     )

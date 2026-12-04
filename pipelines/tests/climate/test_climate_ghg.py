@@ -8,7 +8,10 @@ from datasites_core.validate import validate
 
 
 def rows(table, series):
-    return {r["date"]: r for r in table.filter(pl.col("series") == series).iter_rows(named=True)}
+    return {
+        r["date"]: r
+        for r in table.filter(pl.col("series") == series).iter_rows(named=True)
+    }
 
 
 def test_shape_and_series():
@@ -53,11 +56,21 @@ def test_end_to_end_unchanged_on_regeneration_and_blocked_on_bad_units(store):
     assert run_dataset(contract, store, fetcher=Upstream(bodies)).outcome == "published"
 
     url = ghg.RESOURCES["ch4"]
-    regenerated = {**bodies, url: bodies[url].replace(b"Fri Oct  9 13:09:46 2026", b"Sat Oct 10 02:00:00 2026")}
-    assert run_dataset(contract, store, fetcher=Upstream(regenerated)).outcome == "unchanged"
+    regenerated = {
+        **bodies,
+        url: bodies[url].replace(
+            b"Fri Oct  9 13:09:46 2026", b"Sat Oct 10 02:00:00 2026"
+        ),
+    }
+    assert (
+        run_dataset(contract, store, fetcher=Upstream(regenerated)).outcome
+        == "unchanged"
+    )
 
     # The same file in ppm instead of ppb would be a silent 1000x error downstream.
     ppm = {**bodies, url: bodies[url].replace(b"1939.61,", b"1.93961,")}
     blocked = run_dataset(contract, store, fetcher=Upstream(ppm))
     assert blocked.outcome == "blocked"
-    assert any(e.startswith("value:") and "outside" in e for e in blocked.report.errors), blocked.report.errors
+    assert any(
+        e.startswith("value:") and "outside" in e for e in blocked.report.errors
+    ), blocked.report.errors

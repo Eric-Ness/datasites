@@ -19,7 +19,9 @@ def test_shape_series_and_baselines():
     assert table.columns == contract.columns
     assert set(table["series"]) == {"gistemp", "hadcrut5"}
     assert set(table["location"]) == {"world", "nh", "sh"}
-    baselines = dict(table.group_by("series").agg(pl.col("baseline").unique()).iter_rows())
+    baselines = dict(
+        table.group_by("series").agg(pl.col("baseline").unique()).iter_rows()
+    )
     assert baselines == {"gistemp": ["1951-1980"], "hadcrut5": ["1961-1990"]}
     report = validate(contract, table, None)
     assert [e for e in report.errors if "rows, the contract requires" not in e] == []
@@ -41,7 +43,9 @@ def test_gistemp_placeholder_months_are_dropped():
     gistemp = table.filter(pl.col("series") == "gistemp")
     assert gistemp["date"].max() == "2026-09"
     assert gistemp["value"].null_count() == 0
-    assert len(rows(table, "gistemp", "world")) == 3 * 12 + 2 * 12 + 9  # 1880-82, 2024-25, 2026 to September
+    assert (
+        len(rows(table, "gistemp", "world")) == 3 * 12 + 2 * 12 + 9
+    )  # 1880-82, 2024-25, 2026 to September
 
 
 def test_hadcrut_values_and_confidence_limits():
@@ -57,7 +61,9 @@ def test_hadcrut_values_and_confidence_limits():
 def test_format_changes_fail_loudly():
     raw = global_raw()
     with pytest.raises(ValueError, match="header"):
-        gt.hadcrut(raw["hadcrut5-world"].replace(b"Anomaly (deg C)", b"Anomaly"), "world")
+        gt.hadcrut(
+            raw["hadcrut5-world"].replace(b"Anomaly (deg C)", b"Anomaly"), "world"
+        )
     with pytest.raises(ValueError, match="title"):
         gt.gistemp(raw["gistemp-world"].split(b"\n", 1)[1], "world")
     with pytest.raises(ValueError, match="columns"):
@@ -75,4 +81,6 @@ def test_end_to_end_and_validation_blocks_a_bad_value(store):
     bad = {**bodies, url: bodies[url].replace(b"2026,1.08,", b"2026,108,")}
     blocked = run_dataset(contract, store, fetcher=Upstream(bad))
     assert blocked.outcome == "blocked"
-    assert any(e.startswith("value:") for e in blocked.report.errors), blocked.report.errors
+    assert any(e.startswith("value:") for e in blocked.report.errors), (
+        blocked.report.errors
+    )

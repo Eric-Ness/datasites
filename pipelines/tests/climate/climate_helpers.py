@@ -73,7 +73,9 @@ def relaxed(ref: str, **checks) -> Contract:
     """The real contract with row-count floors lifted, for end-to-end runs on small fixtures."""
     contract = load_contract(ref)
     changes = {"min_rows": None, **checks}
-    return dataclasses.replace(contract, checks=dataclasses.replace(contract.checks, **changes))
+    return dataclasses.replace(
+        contract, checks=dataclasses.replace(contract.checks, **changes)
+    )
 
 
 class Upstream:
@@ -86,7 +88,9 @@ class Upstream:
     def etag(self, url: str) -> str:
         return f'"{hash(self.bodies[url]) & 0xFFFFFFFF:x}"'
 
-    def __call__(self, url: str, etag: str | None, last_modified: str | None) -> Fetched:
+    def __call__(
+        self, url: str, etag: str | None, last_modified: str | None
+    ) -> Fetched:
         self.requests.append(url)
         if url not in self.bodies:
             raise AssertionError(f"unexpected fetch of {url}")
@@ -109,9 +113,15 @@ class FakeGet:
 
     @staticmethod
     def key(url: str, params: dict | None = None) -> str:
-        return f"{url}?{urlencode(sorted((k, str(v)) for k, v in params.items()))}" if params else url
+        return (
+            f"{url}?{urlencode(sorted((k, str(v)) for k, v in params.items()))}"
+            if params
+            else url
+        )
 
-    def __call__(self, ctx, url: str, *, params=None, headers=None, timeout: float = 120) -> bytes:
+    def __call__(
+        self, ctx, url: str, *, params=None, headers=None, timeout: float = 120
+    ) -> bytes:
         key = self.key(url, params)
         self.calls.append(key)
         ctx.requests += 1

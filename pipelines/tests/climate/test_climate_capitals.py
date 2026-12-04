@@ -32,7 +32,10 @@ def power_key(iso: str, end: int = 2026) -> str:
 
 def answers(raw=None) -> dict[str, bytes]:
     raw = raw or capitals_raw()
-    return {npc.PLACES_URL: raw["places"], **{power_key(iso): raw[f"power-{iso}"] for iso in POINTS}}
+    return {
+        npc.PLACES_URL: raw["places"],
+        **{power_key(iso): raw[f"power-{iso}"] for iso in POINTS},
+    }
 
 
 def series(table, name, location):
@@ -47,10 +50,20 @@ def power_values(iso: str, param: str) -> dict[str, float]:
 def test_one_capital_per_country():
     caps = npc.capitals(capitals_raw()["places"])
     assert caps.to_dicts() == [
-        {"location": "fra", "capital": "Paris", "latitude": 48.8581, "longitude": 2.353},
+        {
+            "location": "fra",
+            "capital": "Paris",
+            "latitude": 48.8581,
+            "longitude": 2.353,
+        },
         # South Africa has four "Admin-0 capital" features: Johannesburg is not flagged ADM0CAP, Cape Town is
         # an alternate (CAPALT), and Pretoria is larger than Bloemfontein.
-        {"location": "zaf", "capital": "Pretoria", "latitude": -25.705, "longitude": 28.2275},
+        {
+            "location": "zaf",
+            "capital": "Pretoria",
+            "latitude": -25.705,
+            "longitude": 28.2275,
+        },
     ]
     # Pristina (ADM0_A3 KOS) has no ISO 3166 code; Lagos is an "Admin-0 capital alt"
 
@@ -65,8 +78,12 @@ def test_transform_values_and_dropped_placeholders():
     assert paris["2026-09"]["capital"] == "Paris"
     assert paris["1991-02"]["value"] == 0.0  # a real 0.0 C month, not a fill value
     assert "2026-10" not in paris  # -999.0 fill for a month not yet available
-    assert min(paris) == "1981-01" and len(paris) == 45 * 12 + 9  # annual ("13") values are not months
-    assert set(table["series"]) == {"tavg"}  # PRECTOTCORR is not published (see the contract)
+    assert (
+        min(paris) == "1981-01" and len(paris) == 45 * 12 + 9
+    )  # annual ("13") values are not months
+    assert set(table["series"]) == {
+        "tavg"
+    }  # PRECTOTCORR is not published (see the contract)
     assert series(table, "tavg", "zaf")["2026-09"]["capital"] == "Pretoria"
     assert table["value"].null_count() == 0
     report = validate(contract, table, None)
@@ -92,7 +109,9 @@ def test_normalize_ignores_request_timings():
     body = capitals_raw()["power-fra"]
     doc = json.loads(body)
     doc["times"] = {"data": 9.9, "process": 1.1}
-    assert npc.normalize("power-fra", json.dumps(doc).encode()) == npc.normalize("power-fra", body)
+    assert npc.normalize("power-fra", json.dumps(doc).encode()) == npc.normalize(
+        "power-fra", body
+    )
     assert npc.normalize("places", b"{}") == b"{}"
 
 
@@ -110,22 +129,36 @@ def test_collect_is_sequential_with_a_pause(monkeypatch):
 def test_collect_falls_back_a_year_when_power_rejects_the_end_date(monkeypatch):
     monkeypatch.setattr(npc.time, "sleep", lambda _s: None)
     raw = capitals_raw()
-    served = {npc.PLACES_URL: raw["places"], **{power_key(iso, 2026): raw[f"power-{iso}"] for iso in POINTS}}
+    served = {
+        npc.PLACES_URL: raw["places"],
+        **{power_key(iso, 2026): raw[f"power-{iso}"] for iso in POINTS},
+    }
     calls = []
 
     def get(ctx, url, *, params=None, headers=None, timeout=120):
         key = FakeGet.key(url, params)
         calls.append(key)
-        if params and params["end"] == 2027:  # early January: the new year is "out of range"
+        if (
+            params and params["end"] == 2027
+        ):  # early January: the new year is "out of range"
             request = httpx.Request("GET", url)
-            raise httpx.HTTPStatusError("422", request=request, response=httpx.Response(422, request=request))
+            raise httpx.HTTPStatusError(
+                "422", request=request, response=httpx.Response(422, request=request)
+            )
         return served[key]
 
     monkeypatch.setattr(CollectContext, "get", get)
     january = datetime(2027, 1, 3, tzinfo=timezone.utc)
-    out = npc.collect(CollectContext(load_contract("climatedata/world-capitals"), january))
+    out = npc.collect(
+        CollectContext(load_contract("climatedata/world-capitals"), january)
+    )
     assert set(out) == {"places", "power-fra", "power-zaf"}
-    assert calls == [npc.PLACES_URL, power_key("fra", 2027), power_key("fra", 2026), power_key("zaf", 2026)]
+    assert calls == [
+        npc.PLACES_URL,
+        power_key("fra", 2027),
+        power_key("fra", 2026),
+        power_key("zaf", 2026),
+    ]
 
 
 def test_a_response_for_the_wrong_point_is_rejected():
@@ -153,4 +186,6 @@ def test_end_to_end_and_validation_blocks_kelvin(store, monkeypatch):
     monkeypatch.setattr(CollectContext, "get", FakeGet(answers(raw)))
     blocked = run_dataset(contract, store)
     assert blocked.outcome == "blocked"
-    assert any(e.startswith("value:") and "outside" in e for e in blocked.report.errors), blocked.report.errors
+    assert any(
+        e.startswith("value:") and "outside" in e for e in blocked.report.errors
+    ), blocked.report.errors
