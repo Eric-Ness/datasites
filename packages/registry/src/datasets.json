@@ -3178,6 +3178,210 @@
   },
   {
     "site": "pollutiondata",
+    "id": "environmental-justice-index",
+    "kind": "table",
+    "title": "Environmental Justice Index by census tract (CDC/ATSDR)",
+    "description": "CDC and ATSDR's Environmental Justice Index for every US census tract, in both editions (2022 and 2024): the index and its environmental burden, social vulnerability and health vulnerability modules and their domains, as percentile ranks from 0 to 1, with the 2024 edition's climate burden module. As CDC published them; ranks compare tracts within an edition, not years.",
+    "cadence": "P2Y",
+    "check_every": "P7D",
+    "sla": "P100Y",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "CDC/ATSDR Environmental Justice Index",
+      "publisher": "Centers for Disease Control and Prevention and the Agency for Toxic Substances and Disease Registry",
+      "url": "https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "Centers for Disease Control and Prevention and Agency for Toxic Substances and Disease Registry, Environmental Justice Index, 2022 and 2024 databases, https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "edition",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "EJI edition: 2022 or 2024"
+      },
+      {
+        "name": "tract",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "11-digit census tract GEOID as CDC published it (2010 tracts in 2022, 2020 tracts in 2024)"
+      },
+      {
+        "name": "tract_2020",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "2024 only: GEOID_2020, which differs from tract in Connecticut"
+      },
+      {
+        "name": "state",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Two-letter state or territory abbreviation"
+      },
+      {
+        "name": "county",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "County name as CDC published it"
+      },
+      {
+        "name": "population",
+        "type": "int",
+        "unit": "people",
+        "nullable": true,
+        "description": "ACS population estimate (2014-2018 for 2022, 2018-2022 for 2024)"
+      },
+      {
+        "name": "eji",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental Justice Index: percentile rank of the sum of the environmental burden, social vulnerability and health vulnerability modules"
+      },
+      {
+        "name": "social_environmental",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Social-environmental ranking: percentile rank of environmental burden plus social vulnerability"
+      },
+      {
+        "name": "environmental_burden",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental burden module, percentile rank"
+      },
+      {
+        "name": "social_vulnerability",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Social vulnerability module, percentile rank"
+      },
+      {
+        "name": "health_vulnerability",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Health vulnerability module: a percentile rank in 2022, a 0-1 score of the health flags in 2024"
+      },
+      {
+        "name": "eji_with_climate",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "2024 only: the index with the climate burden module added"
+      },
+      {
+        "name": "climate_burden",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "2024 only: climate burden module (extreme heat, wildfire, other climate hazards), percentile rank"
+      },
+      {
+        "name": "air_pollution",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental burden domain: ozone, PM2.5, diesel particulate matter and air toxics cancer risk"
+      },
+      {
+        "name": "hazardous_sites",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental burden domain: nearness to Superfund, TRI, hazardous waste, risk management plan, coal and lead mine sites"
+      },
+      {
+        "name": "built_environment",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental burden domain: lack of parks, houses built before 1980, low walkability"
+      },
+      {
+        "name": "transportation",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental burden domain: nearness to high-volume roads, railways and airports"
+      },
+      {
+        "name": "water_pollution",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Environmental burden domain: impaired water bodies"
+      },
+      {
+        "name": "minority_status",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Social vulnerability domain: racial and ethnic minority status"
+      },
+      {
+        "name": "socioeconomic_status",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Social vulnerability domain: poverty, education, unemployment, renting, housing cost burden, insurance, internet"
+      },
+      {
+        "name": "household_characteristics",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Social vulnerability domain: age, disability and English proficiency"
+      },
+      {
+        "name": "housing_type",
+        "type": "float",
+        "unit": "rank",
+        "nullable": true,
+        "description": "Social vulnerability domain: mobile homes and group quarters"
+      },
+      {
+        "name": "health_flags",
+        "type": "int",
+        "unit": "flags",
+        "nullable": true,
+        "description": "Health vulnerability: how many of five conditions (asthma, cancer, diabetes, poor mental health, high blood pressure in 2022 or heart disease in 2024) are in their top third"
+      },
+      {
+        "name": "status",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Always original: values as CDC published them"
+      },
+      {
+        "name": "source_url",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The CDC file the row came from"
+      }
+    ],
+    "key": [
+      "edition",
+      "tract"
+    ],
+    "partition": "state"
+  },
+  {
+    "site": "pollutiondata",
     "id": "toxic-releases",
     "kind": "table",
     "title": "Toxic chemical releases by county (EPA Toxics Release Inventory)",

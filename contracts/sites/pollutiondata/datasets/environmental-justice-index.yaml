@@ -1,0 +1,81 @@
+id: environmental-justice-index
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: Environmental Justice Index by census tract (CDC/ATSDR)
+description: >-
+  CDC and ATSDR's Environmental Justice Index for every US census tract, in both editions (2022 and 2024): the index and
+  its environmental burden, social vulnerability and health vulnerability modules and their domains, as percentile ranks
+  from 0 to 1, with the 2024 edition's climate burden module. As CDC published them; ranks compare tracts within an
+  edition, not years.
+pipeline: datasites_pollution.eji
+check_every: P7D                 # two conditional requests
+cadence: P2Y
+sla: P100Y                       # no further edition has been announced
+source:
+  id: cdc-eji
+  name: CDC/ATSDR Environmental Justice Index
+  publisher: Centers for Disease Control and Prevention and the Agency for Toxic Substances and Disease Registry
+  url: https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of US federal agencies (17 USC 105)
+  attribution: >-
+    Centers for Disease Control and Prevention and Agency for Toxic Substances and Disease Registry, Environmental
+    Justice Index, 2022 and 2024 databases, https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html.
+key: [edition, tract]
+partition: state
+# Read with care:
+# - 2022 uses 2010 tracts and covers the 48 contiguous states and DC; 2024 uses 2020 tracts and adds Alaska, Hawaii and
+#   the territories. Ranks are relative within an edition, so a change between editions is not a change in a tract.
+# - Connecticut 2024 tracts use the 2022 planning-region codes in tract and the old county codes in tract_2020.
+# - health_vulnerability is a percentile rank in 2022 but a 0-1 score of the five health flags in 2024.
+# - Null where CDC published no value (an empty field in 2022, -999 in 2024).
+schema:
+  - { name: edition, type: int, description: "EJI edition: 2022 or 2024" }
+  - { name: tract, type: str, description: "11-digit census tract GEOID as CDC published it (2010 tracts in 2022, 2020 tracts in 2024)" }
+  - { name: tract_2020, type: str, nullable: true, description: "2024 only: GEOID_2020, which differs from tract in Connecticut" }
+  - { name: state, type: str, description: Two-letter state or territory abbreviation }
+  - { name: county, type: str, description: County name as CDC published it }
+  - { name: population, type: int, unit: people, nullable: true, description: "ACS population estimate (2014-2018 for 2022, 2018-2022 for 2024)" }
+  - { name: eji, type: float, unit: rank, nullable: true, description: "Environmental Justice Index: percentile rank of the sum of the environmental burden, social vulnerability and health vulnerability modules" }
+  - { name: social_environmental, type: float, unit: rank, nullable: true, description: "Social-environmental ranking: percentile rank of environmental burden plus social vulnerability" }
+  - { name: environmental_burden, type: float, unit: rank, nullable: true, description: "Environmental burden module, percentile rank" }
+  - { name: social_vulnerability, type: float, unit: rank, nullable: true, description: "Social vulnerability module, percentile rank" }
+  - { name: health_vulnerability, type: float, unit: rank, nullable: true, description: "Health vulnerability module: a percentile rank in 2022, a 0-1 score of the health flags in 2024" }
+  - { name: eji_with_climate, type: float, unit: rank, nullable: true, description: "2024 only: the index with the climate burden module added" }
+  - { name: climate_burden, type: float, unit: rank, nullable: true, description: "2024 only: climate burden module (extreme heat, wildfire, other climate hazards), percentile rank" }
+  - { name: air_pollution, type: float, unit: rank, nullable: true, description: "Environmental burden domain: ozone, PM2.5, diesel particulate matter and air toxics cancer risk" }
+  - { name: hazardous_sites, type: float, unit: rank, nullable: true, description: "Environmental burden domain: nearness to Superfund, TRI, hazardous waste, risk management plan, coal and lead mine sites" }
+  - { name: built_environment, type: float, unit: rank, nullable: true, description: "Environmental burden domain: lack of parks, houses built before 1980, low walkability" }
+  - { name: transportation, type: float, unit: rank, nullable: true, description: "Environmental burden domain: nearness to high-volume roads, railways and airports" }
+  - { name: water_pollution, type: float, unit: rank, nullable: true, description: "Environmental burden domain: impaired water bodies" }
+  - { name: minority_status, type: float, unit: rank, nullable: true, description: "Social vulnerability domain: racial and ethnic minority status" }
+  - { name: socioeconomic_status, type: float, unit: rank, nullable: true, description: "Social vulnerability domain: poverty, education, unemployment, renting, housing cost burden, insurance, internet" }
+  - { name: household_characteristics, type: float, unit: rank, nullable: true, description: "Social vulnerability domain: age, disability and English proficiency" }
+  - { name: housing_type, type: float, unit: rank, nullable: true, description: "Social vulnerability domain: mobile homes and group quarters" }
+  - { name: health_flags, type: int, unit: flags, nullable: true, description: "Health vulnerability: how many of five conditions (asthma, cancer, diabetes, poor mental health, high blood pressure in 2022 or heart disease in 2024) are in their top third" }
+  - { name: status, type: str, description: "Always original: values as CDC published them" }
+  - { name: source_url, type: str, description: The CDC file the row came from }
+checks:
+  min_rows: 155000
+  rows_min_ratio: 1
+  ranges:
+    eji: [0, 1]
+    social_environmental: [0, 1]
+    environmental_burden: [0, 1]
+    social_vulnerability: [0, 1]
+    health_vulnerability: [0, 1]
+    eji_with_climate: [0, 1]
+    climate_burden: [0, 1]
+    air_pollution: [0, 1]
+    hazardous_sites: [0, 1]
+    built_environment: [0, 1]
+    transportation: [0, 1]
+    water_pollution: [0, 1]
+    minority_status: [0, 1]
+    socioeconomic_status: [0, 1]
+    household_characteristics: [0, 1]
+    housing_type: [0, 1]
+    health_flags: [0, 5]
+  max_null_fraction:
+    eji: 0.04
+  newest_not_older: false
