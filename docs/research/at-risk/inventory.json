@@ -83,7 +83,8 @@
     "first_retrieved": "2026-12-02T15:59:59Z",
     "last_retrieved": "2026-12-03T15:34:02Z",
     "verified": "2026-12-03"
-   }
+   },
+   "published": []
   },
   {
    "id": "eji",
@@ -174,7 +175,18 @@
      "files": 10,
      "workflow_run": 47203158723
     }
-   }
+   },
+   "published": [
+    {
+     "dataset": "pollutiondata/environmental-justice-index",
+     "version": "2026-12-04.3318dd4ed2",
+     "rows": "157,521 tracts (2022 and 2024 editions)",
+     "label": "original",
+     "verifier": "scripts/verify/eji.mjs",
+     "pr": 74,
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "tri",
@@ -511,8 +523,22 @@
     "ledger_rows": 115,
     "first_retrieved": "2026-12-02T17:00:25Z",
     "last_retrieved": "2026-12-02T22:15:33Z",
-    "verified": "2026-12-03"
-   }
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 77,
+     "workflow_run": 47239646617
+    }
+   },
+   "published": [
+    {
+     "dataset": "pollutiondata/toxic-releases",
+     "version": "2026-12-02.025d558ea1",
+     "rows": "release totals by county, state and nation, 1987-2024",
+     "label": "derived",
+     "verifier": "scripts/verify/pollution.mjs",
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "echo",
@@ -1042,7 +1068,8 @@
      "files": 44,
      "workflow_run": 47205268298
     }
-   }
+   },
+   "published": []
   },
   {
    "id": "svi",
@@ -1157,7 +1184,27 @@
      "files": 29,
      "workflow_run": 47203781273
     }
-   }
+   },
+   "published": [
+    {
+     "dataset": "healthdata/svi-county",
+     "version": "2026-12-04.1e885d54a8",
+     "rows": "21,997 county rows, 7 editions",
+     "label": "original",
+     "verifier": "scripts/verify/svi.mjs",
+     "pr": 75,
+     "verified": "2026-12-04"
+    },
+    {
+     "dataset": "healthdata/svi-tract",
+     "version": "2026-12-04.0682cdad7d",
+     "rows": "525,668 tract rows, 7 editions",
+     "label": "original",
+     "verifier": "scripts/verify/svi.mjs",
+     "pr": 75,
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "billion-dollar-disasters",
@@ -1244,7 +1291,17 @@
      "files": 71,
      "workflow_run": 47202656347
     }
-   }
+   },
+   "published": [
+    {
+     "dataset": "climatedata/billion-dollar-disasters",
+     "version": "2026-12-03.796e7a75e6",
+     "rows": "22 releases, 1980-2024",
+     "label": "original",
+     "verifier": "scripts/verify/disasters.mjs",
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "food-security",
@@ -1327,7 +1384,27 @@
      "files": 69,
      "workflow_run": 47204714472
     }
-   }
+   },
+   "published": [
+    {
+     "dataset": "healthdata/food-insecurity",
+     "version": "2026-12-04.b7e2ce926d",
+     "rows": "24 national years, 2001-2024",
+     "label": "original",
+     "verifier": "scripts/verify/food-security.mjs",
+     "pr": 78,
+     "verified": "2026-12-04"
+    },
+    {
+     "dataset": "healthdata/food-insecurity-states",
+     "version": "2026-12-04.ea4d964908",
+     "rows": "1,456 state and national rows, 2010-2024",
+     "label": "derived",
+     "verifier": "scripts/verify/food-security.mjs",
+     "pr": 78,
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "embassy-air",
@@ -1405,8 +1482,23 @@
     "ledger_rows": 6841,
     "first_retrieved": "2026-12-02T16:00:02Z",
     "last_retrieved": "2026-12-02T19:21:35Z",
-    "verified": "2026-12-03"
-   }
+    "verified": "2026-12-03",
+    "r2_production": {
+     "files": 6841,
+     "workflow_run": 47208595333
+    }
+   },
+   "published": [
+    {
+     "dataset": "airdata/embassy-daily",
+     "version": "2026-12-04.e7e01a363a",
+     "rows": "daily values at 88 posts, 2008-2026",
+     "label": "derived",
+     "verifier": "scripts/verify/embassy.mjs",
+     "pr": 73,
+     "verified": "2026-12-04"
+    }
+   ]
   },
   {
    "id": "wqp",
@@ -1453,7 +1545,8 @@
    "acquired": {
     "complete": false,
     "reason": "download running since 2026-12-02; 35 of 56 states and territories listed as done on 2026-12-03, with one failed window (Montana 2026) to retry"
-   }
+   },
+   "published": []
   },
   {
    "id": "future-risk-index",
@@ -1547,7 +1640,18 @@
      "files": 4,
      "workflow_run": 47202279911
     }
-   }
+   },
+   "published": [
+    {
+     "dataset": "climatedata/future-risk-index",
+     "version": "2026-12-04.fcdb0b2ab5",
+     "rows": "119,547 rows: 3,231 counties x 37 hazard projections",
+     "label": "original",
+     "verifier": "scripts/verify/future-risk.mjs",
+     "pr": 77,
+     "verified": "2026-12-04"
+    }
+   ]
   }
  ],
  "acquired_checked": "2026-12-03"

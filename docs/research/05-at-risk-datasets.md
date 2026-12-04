@@ -5,12 +5,15 @@ terms. **[U]** means unconfirmed: a secondary source, a search excerpt, or an in
 and the per-file sizes are in [at-risk/inventory.json](at-risk/inventory.json).
 `node scripts/verify/at-risk.mjs` checks this report, and `--live` asks the sources again.
 
-**State of the work (3 December 2026):** nine of the ten datasets are downloaded to `D:/datasites-archive` on the owner's PC, and every
-file matches its recorded SHA-256 and size [V]. The Water Quality Portal is still downloading. Six are also in the production R2 archive:
-ECHO, EJI, SVI, food security, billion-dollar disasters and the Future Risk Index [V, from the workflow logs; the copies were not read
-back]. The R2 ECHO snapshot was fetched separately from the one on D: and the two were not compared. Holding a file is not publishing it:
-only TRI (toxic releases, pollutiondata.dev) and billion-dollar disasters (climatedata.dev) have a contract and pipeline so far. The reports' other claims date from 2 December. Licence statements
-marked [U] still need the publisher's terms read before `commercial_ok` is set.
+**State of the work (4 December 2026):** nine of the ten datasets are downloaded to `D:/datasites-archive` on the owner's PC, and every
+file matches its recorded SHA-256 and size [V]. The Water Quality Portal is still downloading: on 4 December it was in Wisconsin (state 55)
+at 2019, with the six states and territories after it and a Montana retry to go [V, from its log]. Eight are also in the production R2
+archive: all but EJScreen and the Water Quality Portal, which need a local push with the owner's R2 keys [V, from the workflow logs;
+the copies were not read back]. The R2 ECHO snapshot was fetched separately from the one on D: and the
+two were not compared. Seven of the ten are published (table below), each checked value by value against the originals through the
+production API [V]. EJScreen and ECHO are held back: as tables they would add several GB to R2 per version (ECHO's facility table alone
+is about 720 MB as CSV, before per-state copies), which needs the owner's decision on storage. The reports' other claims date from
+2 December. Licence statements marked [U] still need the publisher's terms read before `commercial_ok` is set.
 
 ## Held
 
@@ -18,14 +21,33 @@ marked [U] still need the publisher's terms read before `commercial_ok` is set.
 |---|---|---|---|
 | EPA EJScreen | 13 | 24,755,306,787 | no |
 | CDC EJI | 10 | 262,730,750 | yes |
-| EPA TRI | 77 | 4,759,623,507 | no |
+| EPA TRI | 77 | 4,759,623,507 | yes |
 | EPA ECHO | 44 | 16,930,207,537 | yes (own snapshot) |
 | CDC SVI | 29 | 936,333,027 | yes |
 | NOAA Billion-Dollar Disasters | 71 | 6,777,172 | yes |
 | USDA food security | 69 | 666,380,957 | yes |
-| Embassy air quality | 6,841 | 896,034,418 | no |
+| Embassy air quality | 6,841 | 896,034,418 | yes |
 | Water Quality Portal | downloading | | no |
 | FEMA Future Risk Index | 4 | 8,328,300 | yes |
+
+## Published
+
+Each is checked by its verifier against the production API after publishing [V, 4 December 2026]. `original` values are as the
+publisher released them; `derived` values are computed here from the publisher's files, and the contract says how.
+
+| Dataset | API dataset | Version | Contents | Label |
+|---|---|---|---|---|
+| CDC/ATSDR Environmental Justice Index | `pollutiondata/environmental-justice-index` | 2026-12-04.3318dd4ed2 | 157,521 tracts (2022 and 2024 editions) | original |
+| EPA Toxics Release Inventory | `pollutiondata/toxic-releases` | 2026-12-02.025d558ea1 | release totals by county, state and nation, 1987-2024 | derived |
+| CDC/ATSDR Social Vulnerability Index | `healthdata/svi-county` | 2026-12-04.1e885d54a8 | 21,997 county rows, 7 editions | original |
+| CDC/ATSDR Social Vulnerability Index | `healthdata/svi-tract` | 2026-12-04.0682cdad7d | 525,668 tract rows, 7 editions | original |
+| NOAA Billion-Dollar Weather and Climate Disasters | `climatedata/billion-dollar-disasters` | 2026-12-03.796e7a75e6 | 22 releases, 1980-2024 | original |
+| USDA Household Food Security (CPS Food Security Supplement) | `healthdata/food-insecurity` | 2026-12-04.b7e2ce926d | 24 national years, 2001-2024 | original |
+| USDA Household Food Security (CPS Food Security Supplement) | `healthdata/food-insecurity-states` | 2026-12-04.ea4d964908 | 1,456 state and national rows, 2010-2024 | derived |
+| US embassy and consulate air quality (State Department, via AirNow) | `airdata/embassy-daily` | 2026-12-04.e7e01a363a | daily values at 88 posts, 2008-2026 | derived |
+| FEMA Future Risk Index | `climatedata/future-risk-index` | 2026-12-04.fcdb0b2ab5 | 119,547 rows: 3,231 counties x 37 hazard projections | original |
+
+Not published yet: EJScreen, ECHO and the Water Quality Portal (see State of the work).
 
 ## Summary
 
