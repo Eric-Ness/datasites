@@ -72,7 +72,7 @@ const MINUTES_PER_RUN = {
   "ingest-climate.yml": 7, // 342 s, including the weekly world-capitals pass
   "ingest-economic.yml": 2, // 26 s with QCEW unreachable; the LAUS county file is 337 MB on days it changes
   "ingest-election.yml": 4, // 6 s for the results datasets (2026-10-26), plus roll-calls: ~3 min a day once its history is in (new votes, ~35,000 vote files read back)
-  "ingest-health.yml": 3, // 142 s forced with nothing changed (2026-11-06): two CDC tables and 17 SAHIE files answer 304
+  "ingest-health.yml": 3, // 142 s forced with nothing changed (2026-11-06): two CDC tables and 17 SAHIE files answer 304; SVI adds 15 weekly 304s
   "ingest-housing.yml": 3,
   "ingest-justice.yml": 4, // estimate: about 2 min weekly (102 CDE requests), 10 min once a month (another ~550) // 61 s when nothing changed (2026-11-06); a yearly release republishes about 12,000 files
   "ingest-pollution.yml": 2, // estimate: one page and 38 one-byte requests (TRI) and two conditional GETs (EJI) when nothing changed; 20 to 60 min when EPA reissues every year

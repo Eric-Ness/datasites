@@ -77,7 +77,9 @@ def read(body: bytes, columns: list[str], what: str) -> pl.DataFrame:
     if df.columns != columns:
         missing = [c for c in columns if c not in df.columns]
         extra = [c for c in df.columns if c not in columns]
-        raise ValueError(f"{what}: columns changed (missing {missing}, unexpected {extra})")
+        raise ValueError(
+            f"{what}: columns changed (missing {missing}, unexpected {extra})"
+        )
     return df.with_columns(pl.col(c).str.strip_chars() for c in df.columns)
 
 
@@ -85,28 +87,40 @@ def number(df: pl.DataFrame, column: str, what: str) -> pl.Expr:
     """A numeric column (commas allowed); non-numeric text stops the run."""
     clean = pl.col(column).str.replace_all(",", "")
     parsed = clean.cast(pl.Float64, strict=False)
-    bad = df.filter(parsed.is_null() & pl.col(column).is_not_null() & (pl.col(column) != ""))
+    bad = df.filter(
+        parsed.is_null() & pl.col(column).is_not_null() & (pl.col(column) != "")
+    )
     if len(bad):
-        raise ValueError(f"{what}: non-numeric {column} values {bad[column].unique().to_list()[:5]}")
+        raise ValueError(
+            f"{what}: non-numeric {column} values {bad[column].unique().to_list()[:5]}"
+        )
     return parsed
 
 
 def whole(values: pl.Expr, column: str, df: pl.DataFrame, what: str) -> pl.Expr:
     frac = df.filter(values.is_not_null() & (values != values.round(0)))
     if len(frac):
-        raise ValueError(f"{what}: fractional {column} values {frac[column].head(3).to_list()}")
+        raise ValueError(
+            f"{what}: fractional {column} values {frac[column].head(3).to_list()}"
+        )
     return values.cast(pl.Int64)
 
 
 def state_ids() -> dict[str, str]:
-    return {loc["usps"]: loc_id for loc_id, loc in geo.load().items() if loc["level"] == "us-state"}
+    return {
+        loc["usps"]: loc_id
+        for loc_id, loc in geo.load().items()
+        if loc["level"] == "us-state"
+    }
 
 
 def transform_states(body: bytes) -> pl.DataFrame:
     what = f"VSRR {STATE_ID}"
     df = read(body, STATE_COLUMNS, what)
     if set(df["Period"].unique()) != {"12 month-ending"}:
-        raise ValueError(f"{what}: unexpected periods {df['Period'].unique().to_list()}")
+        raise ValueError(
+            f"{what}: unexpected periods {df['Period'].unique().to_list()}"
+        )
     unknown = sorted(set(df["Indicator"].unique()) - set(INDICATORS) - {SPECIFIED})
     if unknown:
         raise ValueError(f"{what}: unknown indicators {unknown}")
@@ -119,7 +133,11 @@ def transform_states(body: bytes) -> pl.DataFrame:
         raise ValueError(f"{what}: unknown places {places}")
     footnote = pl.col("Footnote").fill_null("")
     df = df.with_columns(
-        (pl.col("Year") + "-" + pl.col("Month").replace_strict(MONTHS).cast(pl.Utf8).str.zfill(2)).alias("date"),
+        (
+            pl.col("Year")
+            + "-"
+            + pl.col("Month").replace_strict(MONTHS).cast(pl.Utf8).str.zfill(2)
+        ).alias("date"),
         number(df, "Data Value", what).alias("value"),
         number(df, "Predicted Value", what).alias("predicted"),
         number(df, "Percent Complete", what).alias("percent_complete"),
@@ -127,14 +145,31 @@ def transform_states(body: bytes) -> pl.DataFrame:
         footnote.str.contains("suppressed", literal=True).alias("suppressed"),
         footnote.str.contains("Underreported", literal=True).alias("underreported"),
     )
-    specified = df.filter(pl.col("Indicator") == SPECIFIED).select("State", "date", pl.col("value").alias("pct_drugs_specified"))
+    specified = df.filter(pl.col("Indicator") == SPECIFIED).select(
+        "State", "date", pl.col("value").alias("pct_drugs_specified")
+    )
     counts = df.filter(pl.col("Indicator") != SPECIFIED)
     counts = counts.with_columns(
         whole(pl.col("value"), "Data Value", counts, what).alias("deaths"),
-        whole(pl.col("predicted"), "Predicted Value", counts, what).alias("predicted_deaths"),
+        whole(pl.col("predicted"), "Predicted Value", counts, what).alias(
+            "predicted_deaths"
+        ),
     ).join(specified, on=["State", "date"], how="left")
-    columns = ["deaths", "predicted_deaths", "percent_complete", "percent_pending", "pct_drugs_specified", "suppressed", "underreported"]
-    counts = counts.select(pl.col("Indicator").replace_strict(INDICATORS).alias("series"), "State", "date", *columns)
+    columns = [
+        "deaths",
+        "predicted_deaths",
+        "percent_complete",
+        "percent_pending",
+        "pct_drugs_specified",
+        "suppressed",
+        "underreported",
+    ]
+    counts = counts.select(
+        pl.col("Indicator").replace_strict(INDICATORS).alias("series"),
+        "State",
+        "date",
+        *columns,
+    )
 
     # New York = New York excluding NYC ("NY") + New York City ("YC"). Counts add up only where both are shown.
     ny = (
@@ -142,15 +177,21 @@ def transform_states(body: bytes) -> pl.DataFrame:
         .group_by("series", "date")
         .agg(
             pl.len().alias("parts"),
-            pl.when(pl.col("deaths").null_count() == 0).then(pl.col("deaths").sum()).alias("deaths"),
-            pl.when(pl.col("predicted_deaths").null_count() == 0).then(pl.col("predicted_deaths").sum()).alias("predicted_deaths"),
+            pl.when(pl.col("deaths").null_count() == 0)
+            .then(pl.col("deaths").sum())
+            .alias("deaths"),
+            pl.when(pl.col("predicted_deaths").null_count() == 0)
+            .then(pl.col("predicted_deaths").sum())
+            .alias("predicted_deaths"),
             pl.col("suppressed").any(),
             pl.col("underreported").any(),
         )
     )
     unpaired = ny.filter(pl.col("parts") != 2)
     if len(unpaired):
-        raise ValueError(f"{what}: New York without New York City (or the reverse) for {unpaired.select('series', 'date').head(3).rows()}")
+        raise ValueError(
+            f"{what}: New York without New York City (or the reverse) for {unpaired.select('series', 'date').head(3).rows()}"
+        )
     ny = ny.select(
         "series", pl.lit("us-ny").alias("location"), "date", "deaths", "predicted_deaths",
         pl.lit(None, pl.Float64).alias("percent_complete"), pl.lit(None, pl.Float64).alias("percent_pending"),
@@ -158,7 +199,10 @@ def transform_states(body: bytes) -> pl.DataFrame:
     )  # fmt: skip
     rest = counts.filter(~pl.col("State").is_in(["NY", "YC"])).select(
         "series",
-        pl.when(pl.col("State") == "US").then(pl.lit("usa")).otherwise(pl.col("State").replace(states)).alias("location"),
+        pl.when(pl.col("State") == "US")
+        .then(pl.lit("usa"))
+        .otherwise(pl.col("State").replace(states))
+        .alias("location"),
         "date",
         *columns,
     )
@@ -172,9 +216,14 @@ def transform_states(body: bytes) -> pl.DataFrame:
 def transform_counties(body: bytes) -> pl.DataFrame:
     what = f"VSRR {COUNTY_ID}"
     df = read(body, COUNTY_COLUMNS, what)
-    bad = df.filter(~pl.col("FIPS").str.contains(r"^\d{4,5}$") | ~pl.col("Month").str.contains(r"^\d{1,2}$"))
+    bad = df.filter(
+        ~pl.col("FIPS").str.contains(r"^\d{4,5}$")
+        | ~pl.col("Month").str.contains(r"^\d{1,2}$")
+    )
     if len(bad):
-        raise ValueError(f"{what}: unexpected FIPS or month values {bad.select('FIPS', 'Month').head(5).rows()}")
+        raise ValueError(
+            f"{what}: unexpected FIPS or month values {bad.select('FIPS', 'Month').head(5).rows()}"
+        )
     footnote = pl.col("Footnote").fill_null("")
     deaths = number(df, "Provisional Drug Overdose Deaths", what)
     df = df.with_columns(
@@ -182,11 +231,17 @@ def transform_counties(body: bytes) -> pl.DataFrame:
         (pl.col("Year") + "-" + pl.col("Month").str.zfill(2)).alias("date"),
         whole(deaths, "Provisional Drug Overdose Deaths", df, what).alias("deaths"),
         footnote.str.contains("counts between 1-9", literal=True).alias("suppressed"),
-        number(df, "Percentage Of Records Pending Investigation", what).alias("percent_pending"),
+        number(df, "Percentage Of Records Pending Investigation", what).alias(
+            "percent_pending"
+        ),
     ).select("location", "date", "deaths", "suppressed", "percent_pending")
     # Merged Virginia cities appear twice under their county's code with the same figures.
     distinct = df.unique()
     clash = distinct.group_by("location", "date").len().filter(pl.col("len") > 1)
     if len(clash):
-        raise ValueError(f"{what}: counties listed twice with different figures: {clash.head(5).rows()}")
-    return distinct.with_columns(pl.lit("all-drugs").alias("series")).select("series", "location", "date", "deaths", "suppressed", "percent_pending")
+        raise ValueError(
+            f"{what}: counties listed twice with different figures: {clash.head(5).rows()}"
+        )
+    return distinct.with_columns(pl.lit("all-drugs").alias("series")).select(
+        "series", "location", "date", "deaths", "suppressed", "percent_pending"
+    )
