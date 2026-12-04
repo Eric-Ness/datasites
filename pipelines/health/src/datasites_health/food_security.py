@@ -22,7 +22,9 @@ are confirmed by those matches. QSTNUM's position is the same in every year and 
 files' keys.
 
 December 2001-2009 (EARLY_YEARS): the Census Bureau no longer serves these files; NBER keeps the public use files with
-their documentation (data.nber.org/cps-food-security). There are no replicate weight files for these years, so:
+their documentation (data.nber.org/cps-food-security). NBER answers GitHub's runners with 403, so the pipeline reads
+the checksummed copies in the bucket's archive (archive.py push food-security-1995-2009; see publish.with_archive).
+There are no replicate weight files for these years, so:
 - the weight is the public file's HHSUPWGT, except 2007, when part of the sample was not asked the food security
   questions (HRFS12M1 = -1) and HHFSWGT weights the asked part up to all households, as ERS does;
 - margins of error are null (ERS's reports give generalized variance parameters instead; they are not used here);
@@ -47,7 +49,8 @@ YEARS = EARLY_YEARS + REP_YEARS
 CENSUS = "https://www2.census.gov/programs-surveys/cps/datasets"
 NBER = "https://data.nber.org/cps-food-security/dat"
 PUB = {
-    **{y: f"{NBER}/{y}/cpsdec{y}.zip" for y in EARLY_YEARS},
+    # NBER refuses GitHub's runners, so CI reads the copies archive.py pushed to archive/food-security-1995-2009/
+    **{y: f"archive:food-security-1995-2009/{NBER}/{y}/cpsdec{y}.zip" for y in EARLY_YEARS},
     **{y: f"{CENSUS}/{y}/supp/dec{y % 100:02d}pub.zip" for y in REP_YEARS},
 }
 REP = {y: f"{CENSUS}/{y}/supp/dec{y % 100:02d}hhrep.zip" for y in REP_YEARS}

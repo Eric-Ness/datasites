@@ -38,7 +38,7 @@ import polars as pl
 
 from . import __version__ as core_version
 from .contracts import Contract, site_contracts
-from .fetch import CollectContext, Fetcher, fetch, http_date_to_iso
+from .fetch import CollectContext, Fetched, Fetcher, fetch, http_date_to_iso
 from .layout import blob_key, catalog_key, manifest_key, raw_key, state_key, version_key
 from .outputs import Kept, Output, build_table_outputs, content_type_for, coverage, iter_series_outputs
 from .retention import load_candidates
@@ -298,6 +298,34 @@ def _collect(
     return bodies, upstream, content
 
 
+ARCHIVE_SCHEME = "archive:"
+
+
+def with_archive(fetcher: Fetcher, store: Store) -> Fetcher:
+    """Resources named archive:<dataset>/<original URL> are read from archive/<dataset>/ of the same store (archive.py),
+    for final files whose source refuses automated clients (NBER's 2001-2009 CPS supplements answer GitHub's runners
+    with 403). The body must match the ledger's SHA-256; the hash serves as the ETag, so an unchanged file is a 304."""
+
+    def get(url: str, etag: str | None, last_modified: str | None) -> Fetched:
+        if not url.startswith(ARCHIVE_SCHEME):
+            return fetcher(url, etag, last_modified)
+        from .archive import file_key, load_ledger
+
+        dataset, _, original = url[len(ARCHIVE_SCHEME) :].partition("/")
+        rows = [r for r in load_ledger(store, dataset) if r.get("url") == original]
+        if not rows:
+            raise ValueError(f"{original} is not in archive/{dataset}/: push it there first (archive.py push)")
+        row = rows[-1]
+        if etag == row["sha256"]:
+            return Fetched(url, 304, None, etag, row.get("last_modified"))
+        found = store.get(file_key(dataset, row))
+        if found is None or sha256(found[0]) != row["sha256"]:
+            raise ValueError(f"archive/{dataset}/ {row['name']}: missing, or its SHA-256 differs from the ledger")
+        return Fetched(url, 200, found[0], row["sha256"], row.get("last_modified"))
+
+    return get
+
+
 def _source_date(fetcher: Fetcher, url: str) -> str:
     """The Last-Modified of a resource's DATE_URLS entry. Without one, stale data would look current, so it's an error."""
     date = fetcher(url, None, None).last_modified
@@ -424,6 +452,7 @@ def run_dataset(
     transform_version = pipeline_version(module)
     steps = _Steps(contract.ref)
 
+    fetcher = with_archive(fetcher, store)
     try:
         marked = frozenset(load_candidates(store)["keys"])
         bodies, upstream, content_hash = _collect(module, contract, store, state, fetcher, now, marked, steps)
