@@ -1,0 +1,57 @@
+id: food-insecurity-states
+version: 1                       # bump on any schema change; forces a rebuild
+kind: series
+title: Household food insecurity by state, 2010-2024 (derived from Census survey microdata)
+description: >-
+  The share of households that were food insecure, and that had very low food security, in every state and the US,
+  computed from the Census Bureau's December Current Population Survey Food Security Supplement the way USDA ERS
+  computes it, with 90 percent margins of error: each year alone, and pooled over three years as ERS publishes state
+  rates. For 2022-2024 the results equal ERS's published state table to every digit. USDA ended the survey after 2024.
+pipeline: datasites_health.food_insecurity_states
+check_every: P30D                # 31 conditional requests to final files
+cadence: P1Y
+sla: P100Y                       # the supplement ended after December 2024
+discontinued: true
+source:
+  id: census-cps-food-security
+  name: U.S. Census Bureau, Current Population Survey Food Security Supplement, December 2010-2024 (public use and replicate weight files)
+  publisher: U.S. Census Bureau, for USDA Economic Research Service
+  url: https://www.census.gov/data/datasets/time-series/demo/cps/cps-supp_cps-repwgt/cps-food-security.html
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of US federal agencies (17 USC 105)
+  attribution: >-
+    Derived by datasites from the U.S. Census Bureau's Current Population Survey Food Security Supplement, December
+    2010-2024, public use and replicate weight files, following USDA ERS's method.
+series:
+  annual: One December survey
+  three-year: Three December surveys pooled (ERS's method for state rates), dated by the last year
+locations:
+  registry: us-state
+  explicit:
+    usa: United States
+# Read with care:
+# - Derived, not published: computed here from the microdata. ERS publishes state rates only as three-year averages;
+#   single-year state rates rest on 300-8,000 interviews and have wide margins of error.
+# - Food insecure = low or very low food security (HRFS12M1 2 or 3) among supplement households with a status, weighted
+#   by the full-sample household weight of the replicate file. In 2010 that weight differs from the public file's
+#   HHSUPWGT and matches ERS's published national rate; in 2011-2024 the two are identical.
+# - Margins of error: 1.645 x the standard error from the 160 replicate weights (variance 4/160 x sum of squares).
+# - households is the weighted number of households with a food security status, averaged over the pooled years.
+schema:
+  - { name: date, type: year, description: "Year of the December survey (the last of three for three-year)" }
+  - { name: first_year, type: int, description: "First survey year in the estimate (date - 2 for three-year)" }
+  - { name: households, type: int, unit: households, description: Weighted households with a food security status, average per year }
+  - { name: interviewed, type: int, unit: households, description: Households interviewed with a food security status (all pooled years) }
+  - { name: food_insecure, type: float, unit: "%", description: "Percent of households food insecure (low or very low food security)" }
+  - { name: food_insecure_moe, type: float, unit: percentage points, description: 90 percent margin of error of food_insecure }
+  - { name: very_low, type: float, unit: "%", description: Percent of households with very low food security }
+  - { name: very_low_moe, type: float, unit: percentage points, description: 90 percent margin of error of very_low }
+checks:
+  min_rows: 1456
+  rows_min_ratio: 1
+  ranges:
+    food_insecure: [0, 100]
+    very_low: [0, 100]
+    food_insecure_moe: [0, 50]
+    very_low_moe: [0, 50]
+  newest_not_older: true

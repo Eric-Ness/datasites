@@ -1,0 +1,42 @@
+id: food-insecurity
+version: 1                       # bump on any schema change; forces a rebuild
+kind: series
+title: Household food insecurity in the US, 2001-2024 (USDA ERS)
+description: >-
+  USDA ERS's share of US households that were food insecure (low or very low food security) and that had very low food
+  security at some time during the year, each year from 2001 to 2024, as ERS published them. USDA ended the report and
+  its survey after 2024.
+pipeline: datasites_health.food_insecurity
+check_every: P30D                # one conditional request
+cadence: P1Y
+sla: P100Y                       # USDA ended the series; no further year is expected
+discontinued: true
+source:
+  id: usda-ers-food-security
+  name: USDA ERS, Food Security in the U.S., key statistics and graphics (trends.xlsx)
+  publisher: USDA Economic Research Service
+  url: https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/key-statistics-graphics
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # work of a US federal agency (17 USC 105)
+  attribution: >-
+    USDA Economic Research Service, using data from the U.S. Census Bureau's Current Population Survey Food Security
+    Supplements, https://www.ers.usda.gov/topics/food-nutrition-assistance/food-security-in-the-us/.
+series:
+  households: Percent of US households
+locations:
+  usa: United States
+# Read with care:
+# - Values as ERS published them, rounded to 0.1 percentage point. Food insecurity includes very low food security.
+# - The survey is fielded each December and asks about the previous 12 months.
+# - State rates, computed from the survey microdata the way ERS computes them, are in food-insecurity-states.
+schema:
+  - { name: date, type: year, description: Year of the December survey }
+  - { name: food_insecure, type: float, unit: "%", description: "Percent of households food insecure (low or very low food security)" }
+  - { name: very_low, type: float, unit: "%", description: Percent of households with very low food security }
+checks:
+  min_rows: 24
+  rows_min_ratio: 1
+  ranges:
+    food_insecure: [0, 100]
+    very_low: [0, 100]
+  newest_not_older: true
