@@ -188,3 +188,28 @@ def test_the_verifier_has_the_same_measures():
 
 
 MEASURES_NOW, NON_DETECT_NOW = dict(wqp_reduce.MEASURES), set(wqp_reduce.NON_DETECT)  # before the fixture patches them
+
+
+class LedgerCtx:
+    def __init__(self, ledgers):
+        self.ledgers = ledgers
+
+    def archive_ledger(self, dataset):
+        return self.ledgers.get(dataset, [])
+
+
+def test_resources_name_the_newest_archived_file_of_each_state():
+    summary = [
+        {"name": "wqp-sites-10.parquet", "url": "derived:wqp-sites-10.parquet", "kind": "sites", "sha256": "a"},
+        {"name": "wqp-measures-10.parquet", "url": "derived:wqp-measures-10.parquet", "kind": "measures", "sha256": "b"},
+        {"name": "wqp-sites-10.parquet", "url": "derived:wqp-sites-10.parquet", "kind": "sites", "sha256": "c"},
+    ]
+    stations = [{"name": "wqp-stations-10.zip", "url": "https://www.waterqualitydata.us/data/Station/search?statecode=US:10", "sha256": "d"}]
+    ctx = LedgerCtx({"wqp-summary": summary, "wqp-stations": stations})
+    assert wqp_sites.resources(ctx) == {
+        "wqp-sites-10": "archive:wqp-summary/derived:wqp-sites-10.parquet",
+        "wqp-stations-10": "archive:wqp-stations/https://www.waterqualitydata.us/data/Station/search?statecode=US:10",
+    }
+    assert list(wqp_measures.resources(ctx)) == ["wqp-measures-10"]
+    with pytest.raises(ValueError, match="no sites files"):
+        wqp_sites.resources(LedgerCtx({}))

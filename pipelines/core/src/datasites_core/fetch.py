@@ -154,6 +154,15 @@ class CollectContext:
         found = self._store.get(blob_key(sha256))
         return found[0] if found else None
 
+    def archive_ledger(self, dataset: str) -> list[dict[str, Any]]:
+        """The rows of archive/<dataset>/ledger.jsonl (archive.py), oldest first; [] without a store. For pipelines that
+        publish from the archive through archive: resource URLs."""
+        if self._store is None:
+            return []
+        from .archive import load_ledger
+
+        return load_ledger(self._store, dataset)
+
     def previous_files(self) -> dict[str, dict[str, Any]]:
         """{path: entry} of this dataset's current published version (shards included), or {} if none."""
         if self._store is None:

@@ -15,7 +15,6 @@ from typing import Any
 import polars as pl
 
 from datasites_core import geo
-from datasites_core.archive import load_ledger
 
 SUMMARY = "wqp-summary"
 STATIONS = "wqp-stations"
@@ -36,11 +35,11 @@ def _latest(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 def resources(ctx: Any, kind: str, *, stations: bool) -> dict[str, str]:
     """name -> archive:<dataset>/<url> for each state's summary file of this kind (and its station list)."""
-    out = {name.removesuffix(".parquet"): f"archive:{SUMMARY}/{row['url']}" for name, row in _latest(load_ledger(ctx.store, SUMMARY)).items() if row["kind"] == kind}
+    out = {name.removesuffix(".parquet"): f"archive:{SUMMARY}/{row['url']}" for name, row in _latest(ctx.archive_ledger(SUMMARY)).items() if row["kind"] == kind}
     if not out:
         raise ValueError(f"archive/{SUMMARY}/ has no {kind} files: run datasites_water.wqp_reduce and push them")
     if stations:
-        held = _latest(load_ledger(ctx.store, STATIONS))
+        held = _latest(ctx.archive_ledger(STATIONS))
         if not held:
             raise ValueError(f"archive/{STATIONS}/ is empty: fetch it with datasites_core.wqp --stations and push it")
         out |= {name.removesuffix(".zip"): f"archive:{STATIONS}/{row['url']}" for name, row in held.items()}
