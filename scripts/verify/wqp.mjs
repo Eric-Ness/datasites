@@ -84,11 +84,21 @@ function expected(fips) {
 }
 
 const local = API ? null : { sites: localDataset("waterdata", "water-quality-sites"), measures: localDataset("waterdata", "water-quality-measures") };
-async function table(dataset, region) {
-  if (local) return local[dataset === "water-quality-sites" ? "sites" : "measures"].json(`table/${region}.json`).rows;
-  const r = await fetch(`${API}/v1/${dataset}/table/${region}.json?site=waterdata`, { headers: { "user-agent": "datasites-client" } });
-  check(r.ok, `${dataset}/${region}: ${r.status}`);
+async function table(dataset, part) {
+  if (local) {
+    const ds = local[dataset === "water-quality-sites" ? "sites" : "measures"];
+    return ds.entry(`table/${part}.json`) ? ds.json(`table/${part}.json`).rows : null;
+  }
+  const r = await fetch(`${API}/v1/${dataset}/table/${part}.json?site=waterdata`, { headers: { "user-agent": "datasites-client" } });
+  if (r.status === 404) return null;
+  check(r.ok, `${dataset}/${part}: ${r.status}`);
   return (await r.json()).rows;
+}
+// a state's measure rows: one file per measure (us-md-nitrate); a measure the state never had has no file
+async function measureRows(region) {
+  const out = [];
+  for (const m of Object.keys(MEASURES.measures)) out.push(...((await table("water-quality-measures", `${region}-${m.replaceAll("_", "-")}`)) ?? []));
+  return out;
 }
 
 const same = (a, b) => (a === null || b === null ? a === b : Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)));
@@ -101,7 +111,7 @@ for (const fips of STATES) {
   check(want.total === totals.get(fips).in_windows, `${fips}: read ${want.total} results, the collector counted ${totals.get(fips).in_windows}`);
   if (NEGATIVE) want.sites.values().next().value.results += 1;
 
-  const sites = await table("water-quality-sites", region);
+  const sites = (await table("water-quality-sites", region)) ?? [];
   check(sites.length === want.sites.size, `${region}: ${sites.length} published sites, ${want.sites.size} in the archive`);
   let sum = 0;
   for (const p of sites) {
@@ -113,7 +123,7 @@ for (const fips of STATES) {
   }
   check(sum === totals.get(fips).in_windows, `${region}: sites add to ${sum}`);
 
-  const measures = await table("water-quality-measures", region);
+  const measures = await measureRows(region);
   check(measures.length === want.groups.size, `${region}: ${measures.length} published measure rows, ${want.groups.size} expected`);
   for (const p of measures) {
     const g = want.groups.get([p.site_id, p.measure, p.fraction, p.speciation, p.unit, p.year].join("|"));
