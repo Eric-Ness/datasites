@@ -1574,7 +1574,7 @@
    "title": "EPA/USGS Water Quality Portal",
    "publisher": "EPA, USGS, National Water Quality Monitoring Council",
    "state": "available; legacy profile frozen for USGS",
-   "site": "waterdata (proposed)",
+   "site": "waterdata",
    "sources": [
     {
      "url": "https://www.waterqualitydata.us/",
@@ -1619,6 +1619,11 @@
      "text": "All 3,986 files (32,716,322,045 bytes) are in the production R2 archive; each was read back and matches its SHA-256 and size, and R2's ledger lists every file.",
      "label": "verified",
      "basis": "archive.py push 2026-12-04 (exit 0) and a full read-back from R2, 2311 s, 0 differences"
+    },
+    {
+     "text": "Published as waterdata/water-quality-sites (1,157,502 sites) and water-quality-measures (21,448,971 rows), reduced from all 448,985,465 archived results; Delaware, Rhode Island, DC and Vermont recomputed from the original ZIPs match row for row.",
+     "label": "verified",
+     "basis": "scripts/verify/wqp.mjs against the production API (10, 44) and a local build (10, 44, 11, 50), 2026-12-05"
     }
    ],
    "acquired": {
@@ -1643,7 +1648,26 @@
      "read_back": "2026-12-04"
     }
    },
-   "published": []
+   "published": [
+    {
+     "dataset": "waterdata/water-quality-sites",
+     "version": "2026-12-05.a0c87abcfa",
+     "rows": "1,157,502 monitoring locations with results",
+     "label": "derived",
+     "verifier": "scripts/verify/wqp.mjs",
+     "pr": 85,
+     "verified": "2026-12-05"
+    },
+    {
+     "dataset": "waterdata/water-quality-measures",
+     "version": "2026-12-05.edf10b75f3",
+     "rows": "21,448,971 rows: 23 measures by site, fraction, speciation, unit and year",
+     "label": "derived",
+     "verifier": "scripts/verify/wqp.mjs",
+     "pr": 85,
+     "verified": "2026-12-05"
+    }
+   ]
   },
   {
    "id": "future-risk-index",
