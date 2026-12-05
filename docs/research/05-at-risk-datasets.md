@@ -10,13 +10,15 @@ fixed downloads match their recorded SHA-256 and size [V]. The Water Quality Por
 dates up to that day, in all 56 states and territories [V] (see its report). All ten are also in the production R2 archive. Eight were archived by
 GitHub workflows [V, from the workflow logs; those copies were not read back]. EJScreen and the Water Quality Portal were pushed from the
 owner's PC on 4 December and read back in full: every file matches its SHA-256 and size [V]. The R2
-ECHO snapshot was fetched separately from the one on D: and the two were not compared. Nine of the ten are published (table below), each
+ECHO snapshot was fetched separately from the one on D: and the two were not compared. All ten are published (table below), each
 checked value by value against the originals through the production API [V]. To keep storage down:
 - ECHO is published as the facilities with an enforcement or compliance record, plus the case table, refreshed monthly. The full 3.2 million
   facilities are in the raw archive.
 - EJScreen is published once, as each edition's EJ index percentiles. The full files are in the raw archive.
+- The Water Quality Portal (5 December) is published as a site catalog and yearly summaries of 23 key measures per site, made from the
+  archive by a reduce step (`archive/wqp-summary/`, derived). The 449 million individual results stay in the raw archive.
 
-The Water Quality Portal is preserved but not published. The reports' other claims date from 2 December. Licence statements marked [U]
+The reports' other claims date from 2 December. Licence statements marked [U]
 still need the publisher's terms read before `commercial_ok` is set.
 
 ## Held
@@ -52,9 +54,11 @@ publisher released them; `derived` values are computed here from the publisher's
 | US embassy and consulate air quality (State Department, via AirNow) | `airdata/embassy-daily` | 2026-12-04.e7e01a363a | daily values at 88 posts, 2008-2026 | derived |
 | FEMA Future Risk Index | `climatedata/future-risk-index` | 2026-12-04.fcdb0b2ab5 | 119,547 rows: 3,231 counties x 37 hazard projections | original |
 | EPA Enforcement and Compliance History Online | `pollutiondata/echo-facilities` | 2026-12-04.8afaa28025 | 338,715 facilities with an enforcement or compliance record | original |
+| Water Quality Portal | `waterdata/water-quality-sites` | 2026-12-05.a0c87abcfa | 1,157,502 monitoring locations with results | derived |
+| Water Quality Portal | `waterdata/water-quality-measures` | 2026-12-05.edf10b75f3 | 21,448,971 rows: 23 measures by site, fraction, speciation, unit and year | derived |
 | EPA Enforcement and Compliance History Online | `pollutiondata/echo-cases` | 2026-12-04.46a8b3494e | 137,259 civil enforcement cases, fiscal years 1971-2027 | derived |
 
-ECHO facilities are a filtered subset with values as EPA published them. ECHO cases join EPA's case files into one row per case, leaving out defendant names. Not published: the Water Quality Portal (about 449 million results; preserved, not served as tables).
+ECHO facilities are a filtered subset with values as EPA published them. ECHO cases join EPA's case files into one row per case, leaving out defendant names. The Water Quality Portal tables count every archived result per site and summarize 23 measures (counts, non-detects, min, median, max of detected values; units as reported); `scripts/verify/wqp.mjs` recomputes them from the original ZIPs.
 
 ## Summary
 
@@ -200,7 +204,7 @@ Every published row carries a `status` of `original`, `revised`, `derived` or `r
 - **Acquisition and storage:** by state and year with pauses. About 37 GB zipped and 410 GB as CSV, extrapolated from one county-year [U]. EPA says the system is past its design capacity [V], so a full pull takes many days of polite requests. `datasites_core.wqp` collects it one request at a time.
 - **Quality and verification:** check each chunk against the portal's result-count header. Units, fractions and detection limits vary by provider, so do not harmonize silently.
 - **License:** federal data are public domain [U]; records come from more than 400 organizations, so per-organization terms need checking.
-- **Integration and open issues:** the owner chose everything (2026-12-02). **Acquired 2-4 December** [V]: 3,986 files, 32,716,322,045 bytes. Each state was split into date windows, each ZIP's rows were counted after its CRC was read through, and the rows were reconciled with the portal's result-count header. The archive holds 448,985,465 of the portal's 449,003,811 results. In every state the portal's count of results dated 1800-01-01 to 2026-12-04 equals what is held. The other 18,346 are 588 future-dated and 17,758 that no date filter matches (undated, or before 1800), counted per state on 4 December [V]. A Montana 2026 window that failed on 3 December was fetched on 4 December [V]. Not yet in R2 production. How much to serve as tables is open.
+- **Integration and open issues:** the owner chose everything (2026-12-02). **Acquired 2-4 December** [V]: 3,986 files, 32,716,322,045 bytes. Each state was split into date windows, each ZIP's rows were counted after its CRC was read through, and the rows were reconciled with the portal's result-count header. The archive holds 448,985,465 of the portal's 449,003,811 results. In every state the portal's count of results dated 1800-01-01 to 2026-12-04 equals what is held. The other 18,346 are 588 future-dated and 17,758 that no date filter matches (undated, or before 1800), counted per state on 4 December [V]. A Montana 2026 window that failed on 3 December was fetched on 4 December [V]. In R2 production and read back on 4 December [V]. **Published 5 December** as `waterdata/water-quality-sites` (1,157,502 sites) and `water-quality-measures` (21,448,971 yearly rows for 23 measures, chosen from a tally of all 4,839 characteristic names) [V]. A reduce step read all 448,985,465 results into per-state summaries (178 MB, `archive/wqp-summary/`), and the portal's station list (2,900,430 locations, 92 MB) was archived as `wqp-stations` for coordinates [V]. Delaware and Rhode Island were recomputed from the original ZIPs and match the production API row for row, as did DC and Vermont against a local build [V]. Unit conversion and licences of non-federal contributors remain open [U].
 
 <a id="future-risk-index"></a>
 ### 10. FEMA Future Risk Index
