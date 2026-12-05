@@ -427,6 +427,11 @@ function commonSchemas(): Obj {
         kind: { type: "string", enum: ["series", "table", "files"] },
         title: { type: "string" },
         description: { type: "string" },
+        notes: {
+          type: "array",
+          items: { type: "string" },
+          description: "What to know to use the data correctly (\"read with care\"), one point per item. Empty when there is nothing to add. Taken from the current contract, so a pinned version shows the current notes.",
+        },
         version: { type: "string", pattern: VERSION_PATTERN },
         current_version: { type: "string", pattern: VERSION_PATTERN },
         pinned: { type: "boolean" },

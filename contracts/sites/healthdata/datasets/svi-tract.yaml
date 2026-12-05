@@ -23,12 +23,17 @@ source:
     Databases, https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html.
 key: [edition, tract]
 partition: state
-# Read with care (CDC's documentation says the same):
-# - Ranks compare places within one edition. The variables in each theme changed between editions (2020 moved
-#   language to theme 2 and added housing cost burden and insurance), so editions are not a time series.
-# - Null where CDC published -999: places with no population, or too little data to rank.
-# - Tracts are those of the edition's census (2000, 2010 or 2020).
-# - Puerto Rico's 2022 tracts are ranked within Puerto Rico (ranked_within), not against the states.
+# CDC's documentation says the same.
+notes:
+  - >-
+    Ranks compare places within one edition. The variables in each theme changed between editions (2020 moved language
+    to theme 2 and added housing cost burden and insurance), so editions are not a time series.
+  - >-
+    Null where CDC published -999: places with no population, or too little data to rank.
+  - >-
+    Tracts are those of the edition's census (2000, 2010 or 2020).
+  - >-
+    Puerto Rico's 2022 tracts are ranked within Puerto Rico (ranked_within), not against the states.
 schema:
   - { name: edition, type: year, description: "SVI edition: 2000, 2010, 2014, 2016, 2018, 2020 or 2022" }
   - { name: tract, type: str, description: 11-digit census tract code as CDC published it }

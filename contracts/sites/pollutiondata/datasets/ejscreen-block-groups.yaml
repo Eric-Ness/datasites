@@ -27,14 +27,19 @@ source:
     https://archive.org/details/fed-archive-epa-combined-2026 and https://zenodo.org/records/14767363.
 key: [block_group, edition]
 partition: state
-# Read with care:
-# - Editions are snapshots, not a time series: EPA changed indicators, data years, geography (2010 block groups through
-#   the 2021 edition, 2020 block groups from 2022) and methods between editions.
-# - An index is null in editions without that indicator, and where EPA left it blank ("NA", "None" or empty).
-# - From 2022, ids for American Samoa, Guam, the Northern Mariana Islands and the Virgin Islands are 7 or 10 digits.
-# - Percentiles are national, among block groups, as EPA computed them; 2015-2021 keep EPA's decimals.
-# - The archived ZIPs were made by others; that their members are unaltered from EPA's files is unconfirmed. Each member
-#   is checked against its archive's CRC-32.
+notes:
+  - >-
+    Editions are snapshots, not a time series: EPA changed indicators, data years, geography (2010 block groups through
+    the 2021 edition, 2020 block groups from 2022) and methods between editions.
+  - >-
+    An index is null in editions without that indicator, and where EPA left it blank ("NA", "None" or empty).
+  - >-
+    From 2022, ids for American Samoa, Guam, the Northern Mariana Islands and the Virgin Islands are 7 or 10 digits.
+  - >-
+    Percentiles are national, among block groups, as EPA computed them; 2015-2021 keep EPA's decimals.
+  - >-
+    The archived ZIPs were made by others; that their members are unaltered from EPA's files is unconfirmed. Each member
+    is checked against its archive's CRC-32.
 schema:
   - { name: block_group, type: str, description: "Census block group FIPS code (12 digits; island areas 7 or 10 from 2022)" }
   - { name: edition, type: int, description: "EJScreen edition year (the year EPA released it)" }

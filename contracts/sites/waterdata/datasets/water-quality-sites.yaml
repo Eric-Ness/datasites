@@ -27,11 +27,13 @@ source:
     2-4 December 2026.
 key: [site_id]
 partition: region                # table/us-md.json, ...
-# Read with care:
-# - Results are those the portal served by state and date window, not including USGS results after 2024-03-11 (those
-#   are only in WQX 3.0) or undated results. Each state's sites add up to its archived results.
-# - Location, type, county and HUC come from the portal's station list of the same days; a site no longer listed has
-#   them null. Coordinates are as reported, in the datum given (NAD83, WGS84, NAD27 or unknown); 0,0 is treated as none.
+notes:
+  - >-
+    Results are those the portal served by state and date window, not including USGS results after 2024-03-11 (those are
+    only in WQX 3.0) or undated results. Each state's sites add up to its archived results.
+  - >-
+    Location, type, county and HUC come from the portal's station list of the same days; a site no longer listed has
+    them null. Coordinates are as reported, in the datum given (NAD83, WGS84, NAD27 or unknown); 0,0 is treated as none.
 schema:
   - { name: site_id, type: str, description: "The portal's MonitoringLocationIdentifier: organization id, a hyphen, the site id" }
   - { name: name, type: str, nullable: true, description: Monitoring location name as the organization reports it }

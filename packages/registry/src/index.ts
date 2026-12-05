@@ -28,6 +28,8 @@ export interface Dataset {
   kind: DatasetKind;
   title: string;
   description: string;
+  /** What a reader must know to use the data correctly ("Read with care"); empty when there is nothing to add. */
+  notes: string[];
   cadence: string;
   check_every: string;
   sla: string;

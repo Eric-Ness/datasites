@@ -23,17 +23,25 @@ source:
     by pollutiondata.dev.
 key: [year, location, chemicals]
 partition: year
-# Derived from the facilities' reports (see pipelines/pollution/src/datasites_pollution/tri.py). Read with care:
-# - Reported by facilities above the reporting thresholds, often estimates; not every source of pollution.
-# - Totals across years are not comparable without care: chemicals were added (1995, 2000, PFAS from 2020) and
-#   industries too (federal facilities 1994, mining and power plants 1998).
-# - The chemical groups are EPA's current lists applied to every year, and they overlap: don't add them up.
-# - Off-site disposal can be counted again by the receiving facility if it reports to TRI too, so national totals
-#   differ slightly from EPA's, which take that out.
-# - Water includes a report's first nine receiving streams; EPA's own file totals stop at six. A few reports with more
-#   streams, and 36 reports of 1987-1995, are short of EPA's Basic Data Files (at most 0.06% of a national total).
-# - EPA revises past years; each refresh of a year replaces its rows, and source_modified says which refresh.
-# - A release is an amount of a chemical, not a measure of exposure or risk.
+# Derived from the facilities' reports (see pipelines/pollution/src/datasites_pollution/tri.py).
+notes:
+  - >-
+    Reported by facilities above the reporting thresholds, often estimates; not every source of pollution.
+  - >-
+    Totals across years are not comparable without care: chemicals were added (1995, 2000, PFAS from 2020) and
+    industries too (federal facilities 1994, mining and power plants 1998).
+  - >-
+    The chemical groups are EPA's current lists applied to every year, and they overlap: don't add them up.
+  - >-
+    Off-site disposal can be counted again by the receiving facility if it reports to TRI too, so national totals differ
+    slightly from EPA's, which take that out.
+  - >-
+    Water includes a report's first nine receiving streams; EPA's own file totals stop at six. A few reports with more
+    streams, and 36 reports of 1987-1995, are short of EPA's Basic Data Files (at most 0.06% of a national total).
+  - >-
+    EPA revises past years; each refresh of a year replaces its rows, and source_modified says which refresh.
+  - >-
+    A release is an amount of a chemical, not a measure of exposure or risk.
 schema:
   - { name: year, type: year, description: Reporting year }
   - { name: location, type: str, description: "us-county-<5-digit FIPS>, us-<state>, or usa. Connecticut uses its former counties" }

@@ -1,3 +1,4 @@
+import { dataset as contract } from "@datasites/registry";
 import type { Context } from "hono";
 import { blobCacheKey, cacheable, matchBlob, putBlob } from "./cache";
 import { cacheControl, defer, json, problem, shortCache } from "./http";
@@ -230,6 +231,8 @@ export async function datasetMeta(c: C, ref: string): Promise<Response> {
       kind: doc.kind ?? "series",
       title: doc.title,
       description: doc.description,
+      // From the current contract, not the version: a caveat found later applies to older versions too.
+      notes: contract(c.get("site").id, dataset)?.notes ?? [],
       version: doc.version,
       current_version: manifest.current,
       pinned: r.pinned,

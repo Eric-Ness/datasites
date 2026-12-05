@@ -1,3 +1,4 @@
+import { dataset as contract } from "@datasites/registry";
 import { beforeEach, describe, expect, it } from "vitest";
 import { app } from "../src/index";
 import { clearMemo } from "../src/store";
@@ -282,6 +283,26 @@ describe("metadata endpoints", () => {
       source: { license: "LicenseRef-US-Government-Work", commercial_ok: true },
       downloads: [{ name: "co2-monthly.csv", url: "/v1/co2-monthly/download/co2-monthly.csv?site=climatedata" }], // localhost keeps ?site=
     });
+  });
+
+  it("returns the contract's notes, for the current and a pinned version, and [] when there are none", async () => {
+    expect(((await (await request("/v1/co2-monthly")).json()) as { notes: string[] }).notes).toEqual([]);
+    // Serve co2-monthly's documents under a dataset whose contract has notes.
+    const id = "billion-dollar-disasters";
+    const want = contract("climatedata", id)!.notes;
+    expect(want.length).toBeGreaterThan(0);
+    for (const [from, to] of [
+      [keys.manifest("climatedata", "co2-monthly"), keys.manifest("climatedata", id)],
+      [keys.version("climatedata", "co2-monthly", CURRENT), keys.version("climatedata", id, CURRENT)],
+      [keys.version("climatedata", "co2-monthly", OLD), keys.version("climatedata", id, OLD)],
+    ] as const) {
+      const body = await (await r2.asBucket().get(from))!.text();
+      r2.putText(to, body);
+    }
+    for (const path of [`/v1/${id}`, `/v1/${id}@${OLD}`]) {
+      const body = (await (await request(path)).json()) as { notes: string[]; pinned: boolean };
+      expect(body.notes).toEqual(want);
+    }
   });
 
   it("lists series and locations from the files in the version", async () => {

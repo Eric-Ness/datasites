@@ -27,12 +27,19 @@ series:
   pm10: PM10
   ozone: Ozone
 series_units: { pm25: ug/m3, pm10: ug/m3, ozone: ppb }
-# Read with care:
-# - "Valid" is AirNow's hourly flag, not regulatory validation. Values from 985 up are near the limit of many PM2.5 monitors.
-# - Ozone means cover 24 hours, so they are not comparable with 8-hour ozone standards.
-# - Days are local clock days, with the source's clock changes. Astana and Nur-Sultan are the source's names for one city.
-# - Whether posts reporting after March 2025 are still US-operated is not confirmed.
-# - Posts stopped, moved and restarted, and averages over posts change with which posts report.
+notes:
+  - >-
+    "Valid" is AirNow's hourly flag, not regulatory validation. Values from 985 up are near the limit of many PM2.5
+    monitors.
+  - >-
+    Ozone means cover 24 hours, so they are not comparable with 8-hour ozone standards.
+  - >-
+    Days are local clock days, with the source's clock changes. Astana and Nur-Sultan are the source's names for one
+    city.
+  - >-
+    Whether posts reporting after March 2025 are still US-operated is not confirmed.
+  - >-
+    Posts stopped, moved and restarted, and averages over posts change with which posts report.
 locations:
   post-abidjan: "Abidjan, Côte d'Ivoire"
   post-abu-dhabi: "Abu Dhabi, United Arab Emirates"

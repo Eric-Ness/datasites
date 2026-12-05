@@ -23,12 +23,16 @@ source:
     Justice Index, 2022 and 2024 databases, https://www.atsdr.cdc.gov/place-health/php/eji/eji-data-download.html.
 key: [edition, tract]
 partition: state
-# Read with care:
-# - 2022 uses 2010 tracts and covers the 48 contiguous states and DC; 2024 uses 2020 tracts and adds Alaska, Hawaii and
-#   the territories. Ranks are relative within an edition, so a change between editions is not a change in a tract.
-# - Connecticut 2024 tracts use the 2022 planning-region codes in tract and the old county codes in tract_2020.
-# - health_vulnerability is a percentile rank in 2022 but a 0-1 score of the five health flags in 2024.
-# - Null where CDC published no value (an empty field in 2022, -999 in 2024).
+notes:
+  - >-
+    2022 uses 2010 tracts and covers the 48 contiguous states and DC; 2024 uses 2020 tracts and adds Alaska, Hawaii and
+    the territories. Ranks are relative within an edition, so a change between editions is not a change in a tract.
+  - >-
+    Connecticut 2024 tracts use the 2022 planning-region codes in tract and the old county codes in tract_2020.
+  - >-
+    health_vulnerability is a percentile rank in 2022 but a 0-1 score of the five health flags in 2024.
+  - >-
+    Null where CDC published no value (an empty field in 2022, -999 in 2024).
 schema:
   - { name: edition, type: int, description: "EJI edition: 2022 or 2024" }
   - { name: tract, type: str, description: "11-digit census tract GEOID as CDC published it (2010 tracts in 2022, 2020 tracts in 2024)" }
