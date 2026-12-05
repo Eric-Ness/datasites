@@ -24,13 +24,18 @@ source:
     https://echo.epa.gov/tools/data-downloads.
 key: [facility_id]
 partition: state
-# Read with care (EPA's ECHO Exporter documentation says the same):
-# - A snapshot: EPA replaces the file each week and keeps no dated copies. Counts and statuses cover the last five years
-#   (three years for compliance_history_3yr, one character per quarter: _ no violation, V violation, S significant).
-# - facility_id is the FRS registry id, or for the 15,000 facilities without one, their first program id.
-# - Facilities with no inspection, action, penalty, case or violation are left out (about 2.9 million); the whole file
-#   is kept in the raw archive.
-# - state is EPA's FAC_STATE, which includes territories, tribal and foreign codes; "none" where it is blank.
+# EPA's ECHO Exporter documentation says the same.
+notes:
+  - >-
+    A snapshot: EPA replaces the file each week and keeps no dated copies. Counts and statuses cover the last five years
+    (three years for compliance_history_3yr, one character per quarter: _ no violation, V violation, S significant).
+  - >-
+    facility_id is the FRS registry id, or for the 15,000 facilities without one, their first program id.
+  - >-
+    Facilities with no inspection, action, penalty, case or violation are left out (about 2.9 million); the whole file
+    is kept in the raw archive.
+  - >-
+    state is EPA's FAC_STATE, which includes territories, tribal and foreign codes; "none" where it is blank.
 schema:
   - { name: facility_id, type: str, description: "FRS registry id, or the first program id where there is none" }
   - { name: registry_id, type: str, nullable: true, description: EPA Facility Registry Service id }

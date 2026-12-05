@@ -22,14 +22,19 @@ source:
     https://echo.epa.gov/tools/data-downloads.
 key: [case_number]
 partition: fiscal_year
-# Read with care:
-# - Defendant names (CASE_DEFENDANTS) and the free-text case summary are left out: defendants can be private
-#   individuals. case_name is EPA's case title, as ECHO shows it.
-# - A weekly snapshot: EPA updates cases in place and keeps no dated copies.
-# - The case-level totals (penalty_assessed, cost_recovery, compliance_action_cost) and CASE_PENALTIES' amounts are
-#   EPA's two summaries of the same case and need not agree; null where EPA left them blank.
-# - Some status dates are 1900-01-01, EPA's placeholder; kept as published.
-# - Fiscal years run October to September; a few cases are dated in the coming fiscal year.
+notes:
+  - >-
+    Defendant names (CASE_DEFENDANTS) and the free-text case summary are left out: defendants can be private
+    individuals. case_name is EPA's case title, as ECHO shows it.
+  - >-
+    A weekly snapshot: EPA updates cases in place and keeps no dated copies.
+  - >-
+    The case-level totals (penalty_assessed, cost_recovery, compliance_action_cost) and CASE_PENALTIES' amounts are
+    EPA's two summaries of the same case and need not agree; null where EPA left them blank.
+  - >-
+    Some status dates are 1900-01-01, EPA's placeholder; kept as published.
+  - >-
+    Fiscal years run October to September; a few cases are dated in the coming fiscal year.
 schema:
   - { name: case_number, type: str, description: "EPA case number (region-year-sequence)" }
   - { name: fiscal_year, type: str, description: Federal fiscal year of the case }

@@ -25,10 +25,13 @@ series:
   households: Percent of US households
 locations:
   usa: United States
-# Read with care:
-# - Values as ERS published them, rounded to 0.1 percentage point. Food insecurity includes very low food security.
-# - The survey is fielded each December and asks about the previous 12 months.
-# - State rates, computed from the survey microdata the way ERS computes them, are in food-insecurity-states.
+notes:
+  - >-
+    Values as ERS published them, rounded to 0.1 percentage point. Food insecurity includes very low food security.
+  - >-
+    The survey is fielded each December and asks about the previous 12 months.
+  - >-
+    State rates, computed from the survey microdata the way ERS computes them, are in food-insecurity-states.
 schema:
   - { name: date, type: year, description: Year of the December survey }
   - { name: food_insecure, type: float, unit: "%", description: "Percent of households food insecure (low or very low food security)" }

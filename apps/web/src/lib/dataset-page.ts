@@ -91,6 +91,7 @@ export function datasetPageModel(
   const exploreTitle = ds.kind === "series" ? "Chart" : ds.kind === "table" ? "Preview" : "Files";
   const charts = chartsFor(site.id, ds.id);
   const sections: Section[] = [
+    ...(ds.notes.length ? [{ id: "read-with-care", label: "Read with care" }] : []),
     { id: "explore", label: exploreTitle },
     ...(charts ? [{ id: "visualizedata", label: "Indicators and charts" }] : []),
     { id: "api", label: "Use the API" },

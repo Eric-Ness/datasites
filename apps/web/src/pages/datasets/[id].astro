@@ -63,6 +63,19 @@ const measures = model.client.measures;
     </ul>
   </nav>
 
+  {
+    ds.notes.length > 0 && (
+      <section class="section" id="read-with-care" aria-labelledby="read-with-care-h">
+        <h2 id="read-with-care-h">Read with care</h2>
+        <ul class="care-list">
+          {ds.notes.map((note) => (
+            <li>{note}</li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
   <section class="section" id="explore" aria-labelledby="explore-h">
     <h2 id="explore-h">{model.exploreTitle}</h2>
     {

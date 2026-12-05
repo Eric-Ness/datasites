@@ -32,19 +32,24 @@ locations:
   registry: us-state
   explicit:
     usa: United States
-# Read with care:
-# - Derived, not published: computed here from the microdata. ERS publishes state rates only as three-year averages;
-#   single-year state rates rest on 300-8,000 interviews and have wide margins of error.
-# - Food insecure = low or very low food security (HRFS12M1 2 or 3) among supplement households with a status, weighted
-#   by the full-sample household weight of the replicate file. In 2010 that weight differs from the public file's
-#   HHSUPWGT and matches ERS's published national rate; in 2011-2024 the two are identical.
-# - Margins of error: 1.645 x the standard error from the 160 replicate weights (variance 4/160 x sum of squares).
-#   2001-2009 have none: the Census Bureau released replicate weights from 2010. Those rows use the public file's
-#   HHSUPWGT (HHFSWGT in 2007, when part of the sample was not asked the questions) and have empty margins of error.
-# - Checked: 2001-2009 national rates equal ERS's trends.xlsx after rounding; pooled 2007-2009 equals ERS's printed
-#   state table (ERR-108) in all 52 rows, interview counts included; pooled 2001-2003 and 2004-2006 are within 0.2
-#   points of ERS's printed tables (ERR-49), 169 of 208 values equal after rounding (reason for the rest unconfirmed).
-# - households is the weighted number of households with a food security status, averaged over the pooled years.
+notes:
+  - >-
+    Derived, not published: computed here from the microdata. ERS publishes state rates only as three-year averages;
+    single-year state rates rest on 300-8,000 interviews and have wide margins of error.
+  - >-
+    Food insecure = low or very low food security (HRFS12M1 2 or 3) among supplement households with a status, weighted
+    by the full-sample household weight of the replicate file. In 2010 that weight differs from the public file's
+    HHSUPWGT and matches ERS's published national rate; in 2011-2024 the two are identical.
+  - >-
+    Margins of error: 1.645 x the standard error from the 160 replicate weights (variance 4/160 x sum of squares).
+    2001-2009 have none: the Census Bureau released replicate weights from 2010. Those rows use the public file's
+    HHSUPWGT (HHFSWGT in 2007, when part of the sample was not asked the questions) and have empty margins of error.
+  - >-
+    Checked: 2001-2009 national rates equal ERS's trends.xlsx after rounding; pooled 2007-2009 equals ERS's printed
+    state table (ERR-108) in all 52 rows, interview counts included; pooled 2001-2003 and 2004-2006 are within 0.2
+    points of ERS's printed tables (ERR-49), 169 of 208 values equal after rounding (reason for the rest unconfirmed).
+  - >-
+    households is the weighted number of households with a food security status, averaged over the pooled years.
 schema:
   - { name: date, type: year, description: "Year of the December survey (the last of three for three-year)" }
   - { name: first_year, type: int, description: "First survey year in the estimate (date - 2 for three-year)" }

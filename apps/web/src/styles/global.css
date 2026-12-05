@@ -982,6 +982,10 @@ details.data-table thead th {
 
 /* Lists of files and downloads */
 
+.care-list li + li {
+  margin-top: 0.5em;
+}
+
 .file-list {
   list-style: none;
   padding: 0;

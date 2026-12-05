@@ -42,6 +42,13 @@ describe("datasetPageModel", () => {
     expect(model.snippets.curl).toContain("http://localhost:8787/v1/factor-table/table/all.json?site=carbondata");
   });
 
+  it("links a Read with care section first, only when the contract has notes", () => {
+    const withNotes = datasetPageModel({ id: "carbondata" }, dataset("carbondata", "factor-table")!, "https://api.carbondata.dev");
+    expect(withNotes.sections[0]).toEqual({ id: "read-with-care", label: "Read with care" });
+    const without = datasetPageModel({ id: "climatedata" }, dataset("climatedata", "co2-monthly")!, "https://api.climatedata.dev");
+    expect(without.sections.map((s) => s.id)).not.toContain("read-with-care");
+  });
+
   it("lists files for files datasets", () => {
     const ds = dataset("visualizedata", "boundary-files")!;
     const model = datasetPageModel({ id: "visualizedata" }, ds, "https://api.visualizedata.dev");

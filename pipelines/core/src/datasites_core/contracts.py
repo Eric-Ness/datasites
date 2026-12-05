@@ -115,6 +115,9 @@ class Contract:
     discontinued: bool = False
     # false: site-wide runs (the schedule) skip it; only a run that names the dataset builds it
     scheduled: bool = True
+    # What a reader must know to use the data correctly ("Read with care"), one sentence or a few per note.
+    # Carried into the registry, the API's dataset metadata and the dataset page.
+    notes: tuple[str, ...] = ()
 
     @property
     def ref(self) -> str:
@@ -152,6 +155,19 @@ def _require(data: dict[str, Any], key: str, where: str) -> Any:
     if value is None or value == "":
         raise ContractError(f"{where}: missing required field '{key}'")
     return value
+
+
+def _notes(raw: Any, where: str) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise ContractError(f"{where}: notes must be a list of strings")
+    out = []
+    for i, note in enumerate(raw, 1):
+        if not isinstance(note, str) or not note.strip():
+            raise ContractError(f"{where}: note {i} must be a non-empty string")
+        out.append(" ".join(note.split()))
+    return tuple(out)
 
 
 def _locations(raw: Any, where: str) -> Locations:
@@ -274,6 +290,7 @@ def parse_contract(site: str, data: dict[str, Any], where: str) -> Contract:
         requires_env=tuple(data.get("requires_env") or ()),
         discontinued=bool(data.get("discontinued", False)),
         scheduled=bool(data.get("scheduled", True)),
+        notes=_notes(data.get("notes"), where),
     )
 
 

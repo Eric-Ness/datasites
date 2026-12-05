@@ -16,6 +16,16 @@ const STATUSES = new Set(["coming-soon", "live"]);
 const KINDS = new Set(["series", "table", "files"]);
 const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
 
+/** The contract's "Read with care" notes: a list of non-empty strings (contracts.py checks the same). */
+function notesOf(raw, file) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error(`${file}: notes must be a list of strings`);
+  return raw.map((note, i) => {
+    if (typeof note !== "string" || !note.trim()) throw new Error(`${file}: note ${i + 1} must be a non-empty string`);
+    return squash(note);
+  });
+}
+
 const siteDirs = readdirSync(sitesDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 
 const sites = siteDirs.map((name) => {
@@ -54,6 +64,7 @@ for (const site of siteDirs) {
       kind,
       title: c.title,
       description: squash(c.description),
+      notes: notesOf(c.notes, file),
       cadence: c.cadence,
       check_every: c.check_every,
       sla: c.sla,

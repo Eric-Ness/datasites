@@ -23,12 +23,17 @@ source:
     https://www.ncei.noaa.gov/access/billions/, DOI 10.25921/stkw-7w73.
 key: [release, event]
 partition: release
-# Read with care:
-# - Each release is a complete list. Use one release at a time: adding rows across releases counts events many times.
-# - Adjusted costs use the CPI of the release, so the same event's adjusted cost changes between releases.
-# - Events are renamed, split, merged, added and dropped between releases; "event" is only the row's position.
-# - "website" is the last CSV on NOAA's site. It differs from 21.21 in 26 events (costs or deaths) and has no date.
-# - Some costs were "TBD" when released and are null. Unadjusted costs start with release 19.19 (July 2024).
+notes:
+  - >-
+    Each release is a complete list. Use one release at a time: adding rows across releases counts events many times.
+  - >-
+    Adjusted costs use the CPI of the release, so the same event's adjusted cost changes between releases.
+  - >-
+    Events are renamed, split, merged, added and dropped between releases; "event" is only the row's position.
+  - >-
+    "website" is the last CSV on NOAA's site. It differs from 21.21 in 26 events (costs or deaths) and has no date.
+  - >-
+    Some costs were "TBD" when released and are null. Unadjusted costs start with release 19.19 (July 2024).
 schema:
   - { name: release, type: str, description: "NCEI accession version (1.1 to 21.21), or website for the last file on NOAA's site" }
   - { name: event, type: int, description: Position of the event in the release's file, from 1 }

@@ -27,16 +27,21 @@ source:
     2-4 December 2026.
 key: [site_id, measure, fraction, speciation, unit, year]
 partition: region_measure        # table/us-ca-nitrate.json, ...: one state's rows for one measure
-# Read with care:
-# - Which portal characteristics make up each measure, and which detection conditions count as non-detects, are listed
-#   in datasites_water.wqp_reduce (MEASURES, NON_DETECT). Only results in water, from routine samples (not quality
-#   control blanks, spikes or replicates), not marked Rejected, with a dated activity, are counted.
-# - Units are as each organization reported them, so a measure can have several rows a year at one site (mg/L and
-#   ug/L; nitrate "as N" and "as NO3"). Only the litre is respelled (mg/l is mg/L). Compare like with like.
-# - Non-detects are counted, not given a value. A result whose value is not a number (blank, "<0.5", "ND") and is not
-#   marked a non-detect counts in results but in neither detected nor non_detects.
-# - Medians are of the detected values in that year, whatever their depth, time of day or sampling method.
-# - USGS results after 2024-03-11 are not in the archive (they are only in WQX 3.0).
+notes:
+  - >-
+    Which portal characteristics make up each measure, and which detection conditions count as non-detects, are listed
+    in datasites_water.wqp_reduce (MEASURES, NON_DETECT). Only results in water, from routine samples (not quality
+    control blanks, spikes or replicates), not marked Rejected, with a dated activity, are counted.
+  - >-
+    Units are as each organization reported them, so a measure can have several rows a year at one site (mg/L and ug/L;
+    nitrate "as N" and "as NO3"). Only the litre is respelled (mg/l is mg/L). Compare like with like.
+  - >-
+    Non-detects are counted, not given a value. A result whose value is not a number (blank, "<0.5", "ND") and is not
+    marked a non-detect counts in results but in neither detected nor non_detects.
+  - >-
+    Medians are of the detected values in that year, whatever their depth, time of day or sampling method.
+  - >-
+    USGS results after 2024-03-11 are not in the archive (they are only in WQX 3.0).
 schema:
   - { name: site_id, type: str, description: "The portal's MonitoringLocationIdentifier (see water-quality-sites)" }
   - { name: measure, type: str, description: "temperature, ph, specific_conductance, dissolved_oxygen, turbidity, total_dissolved_solids, total_suspended_solids, chloride, secchi_depth, chlorophyll_a, phosphorus, nitrate, nitrate_nitrite, total_nitrogen, ammonia, e_coli, enterococcus, fecal_coliform, lead, arsenic, mercury, pfos or pfoa" }

@@ -26,6 +26,9 @@ kind: series                  # series (default) | table | files
 title: County climate
 description: >-
   One or two plain sentences: what it covers and from when.
+notes:                        # optional: what a reader must know to use the data correctly, one point per item.
+  - >-                        #   Shown as "Read with care" on the dataset page and returned as `notes` by /v1/<dataset>
+    Editions are snapshots, not a time series.
 pipeline: datasites_climate.nclimdiv_county    # module that implements it
 check_every: P1D              # how often the runner looks (ISO 8601). Checked more recently than check_every
                               #   minus a slack (10% of it, at least an hour, at most half) => skipped as not due

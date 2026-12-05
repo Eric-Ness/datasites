@@ -41,6 +41,7 @@ const base = (over: Partial<Dataset>): Dataset => ({
   kind: "series",
   title: "X",
   description: "",
+  notes: [],
   cadence: "P1D",
   check_every: "P1D",
   sla: "P2D",

@@ -24,15 +24,20 @@ source:
     as archived at https://github.com/fulton-ring/nri-future-risk.
 key: [county, hazard, model, projection]
 partition: state
-# Read with care:
-# - The workbook comes from one public archive; FEMA's pages refused this client, so whether it is unaltered from FEMA's
-#   copy is unconfirmed. Values are as that workbook has them.
-# - "current" rows carry the National Risk Index's own values (expected annual loss, risk value, score and ratings);
-#   projection rows carry the hazard multiplier and projected score and ratings. Columns that do not apply are null.
-# - Extreme heat is projected with four models (LOCA and NEX-GDDP at the 95th and 99th percentile); the other hazards and
-#   every current row have model "standard".
-# - Ratings are text as FEMA wrote them; their dollar or multiplier bands differ by hazard and projection.
-# - Scores are percentiles among counties, so they compare counties within one hazard and projection.
+notes:
+  - >-
+    The workbook comes from one public archive; FEMA's pages refused this client, so whether it is unaltered from FEMA's
+    copy is unconfirmed. Values are as that workbook has them.
+  - >-
+    "current" rows carry the National Risk Index's own values (expected annual loss, risk value, score and ratings);
+    projection rows carry the hazard multiplier and projected score and ratings. Columns that do not apply are null.
+  - >-
+    Extreme heat is projected with four models (LOCA and NEX-GDDP at the 95th and 99th percentile); the other hazards
+    and every current row have model "standard".
+  - >-
+    Ratings are text as FEMA wrote them; their dollar or multiplier bands differ by hazard and projection.
+  - >-
+    Scores are percentiles among counties, so they compare counties within one hazard and projection.
 schema:
   - { name: county, type: str, description: 5-digit state and county FIPS code }
   - { name: hazard, type: str, description: "coastal-flooding, drought, extreme-heat, hurricane or wildfire" }
