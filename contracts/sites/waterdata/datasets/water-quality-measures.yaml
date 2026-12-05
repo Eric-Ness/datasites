@@ -1,0 +1,59 @@
+id: water-quality-measures
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: Water quality by site and year (Water Quality Portal)
+description: >-
+  Yearly summaries of 23 key water quality measures at every monitoring location that has them in the Water Quality
+  Portal, archived 2-4 December 2026: water temperature, pH, specific conductance, dissolved oxygen, turbidity, total
+  dissolved and suspended solids, chloride, Secchi depth, chlorophyll a, phosphorus, nitrate, nitrate plus nitrite,
+  total nitrogen, ammonia, E. coli, enterococci, fecal coliform, lead, arsenic, mercury, PFOS and PFOA. For each site,
+  measure, sample fraction, speciation, unit and year: how many results there were, how many were non-detects, and the
+  minimum, median and maximum of the rest. Sites are described in water-quality-sites.
+pipeline: datasites_water.wqp_measures
+check_every: P100Y               # built from a frozen archive; run by name after the archive is reduced again
+cadence: P100Y
+sla: P100Y
+scheduled: false                 # never in the weekly site run: rebuilt only when archive/wqp-summary/ changes
+raw_archive_max_mb: 0            # the inputs already live in archive/wqp-summary/
+source:
+  id: water-quality-portal
+  name: Water Quality Portal, Result (resultPhysChem) profile, archived 2-4 December 2026
+  publisher: National Water Quality Monitoring Council, US Geological Survey and US Environmental Protection Agency
+  url: https://www.waterqualitydata.us/
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # unconfirmed for results contributed by non-federal organizations
+  attribution: >-
+    National Water Quality Monitoring Council, Water Quality Portal, https://www.waterqualitydata.us/, data retrieved
+    2-4 December 2026.
+key: [site_id, measure, fraction, speciation, unit, year]
+partition: region_measure        # table/us-ca-nitrate.json, ...: one state's rows for one measure
+# Read with care:
+# - Which portal characteristics make up each measure, and which detection conditions count as non-detects, are listed
+#   in datasites_water.wqp_reduce (MEASURES, NON_DETECT). Only results in water, from routine samples (not quality
+#   control blanks, spikes or replicates), not marked Rejected, with a dated activity, are counted.
+# - Units are as each organization reported them, so a measure can have several rows a year at one site (mg/L and
+#   ug/L; nitrate "as N" and "as NO3"). Only the litre is respelled (mg/l is mg/L). Compare like with like.
+# - Non-detects are counted, not given a value. A result whose value is not a number (blank, "<0.5", "ND") and is not
+#   marked a non-detect counts in results but in neither detected nor non_detects.
+# - Medians are of the detected values in that year, whatever their depth, time of day or sampling method.
+# - USGS results after 2024-03-11 are not in the archive (they are only in WQX 3.0).
+schema:
+  - { name: site_id, type: str, description: "The portal's MonitoringLocationIdentifier (see water-quality-sites)" }
+  - { name: measure, type: str, description: "temperature, ph, specific_conductance, dissolved_oxygen, turbidity, total_dissolved_solids, total_suspended_solids, chloride, secchi_depth, chlorophyll_a, phosphorus, nitrate, nitrate_nitrite, total_nitrogen, ammonia, e_coli, enterococcus, fecal_coliform, lead, arsenic, mercury, pfos or pfoa" }
+  - { name: fraction, type: str, description: "Sample fraction as reported (Total, Dissolved, Recoverable, ...); empty if none" }
+  - { name: speciation, type: str, description: "Method speciation as reported (as N, as NO3, as P, ...); empty if none" }
+  - { name: unit, type: str, description: "Unit as reported (litre written L); empty if none" }
+  - { name: year, type: year, description: Year of the activity start date }
+  - { name: region, type: str, description: "Registry id of the state or territory (us-md)" }
+  - { name: region_measure, type: str, description: "The table file the row is in: region and measure (us-md-nitrate)" }
+  - { name: results, type: int, description: Results counted }
+  - { name: detected, type: int, description: Results with a numeric value that were not non-detects }
+  - { name: non_detects, type: int, description: Results reported below the detection or reporting limit }
+  - { name: min, type: float, nullable: true, description: Smallest detected value; null if none were detected }
+  - { name: median, type: float, nullable: true, description: Median detected value }
+  - { name: max, type: float, nullable: true, description: Largest detected value }
+checks:
+  min_rows: 1000000
+  rows_min_ratio: 0.99
+  ranges:
+    results: [1, 10000000]

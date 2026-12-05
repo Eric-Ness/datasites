@@ -1,0 +1,59 @@
+id: water-quality-sites
+version: 1                       # bump on any schema change; forces a rebuild
+kind: table
+title: Water quality monitoring sites (Water Quality Portal)
+description: >-
+  Every monitoring location with results in the Water Quality Portal's physical and chemical results profile (WQX 2.2),
+  as archived by state and year on 2-4 December 2026: who monitors it, where it is, what kind of site it is, how many
+  results it has and over which dates. Counts include every result, of any medium or status; the yearly summaries of key
+  measures are in water-quality-measures, under the same site ids.
+pipeline: datasites_water.wqp_sites
+check_every: P100Y               # built from a frozen archive; run by name after the archive is reduced again
+cadence: P100Y
+sla: P100Y
+scheduled: false                 # never in the weekly site run: rebuilt only when archive/wqp-summary/ changes
+raw_archive_max_mb: 0            # the inputs already live in archive/wqp-summary/ and archive/wqp-stations/
+# Terms: the portal is run by USGS, EPA and the National Water Quality Monitoring Council; USGS and EPA works are US
+# government works. Some results come from state, tribal and local agencies through WQX, whose terms were not checked.
+source:
+  id: water-quality-portal
+  name: Water Quality Portal, Result (resultPhysChem) and Station profiles, archived 2-4 December 2026
+  publisher: National Water Quality Monitoring Council, US Geological Survey and US Environmental Protection Agency
+  url: https://www.waterqualitydata.us/
+  license: LicenseRef-US-Government-Work
+  commercial_ok: true            # unconfirmed for results contributed by non-federal organizations
+  attribution: >-
+    National Water Quality Monitoring Council, Water Quality Portal, https://www.waterqualitydata.us/, data retrieved
+    2-4 December 2026.
+key: [site_id]
+partition: region                # table/us-md.json, ...
+# Read with care:
+# - Results are those the portal served by state and date window, not including USGS results after 2024-03-11 (those
+#   are only in WQX 3.0) or undated results. Each state's sites add up to its archived results.
+# - Location, type, county and HUC come from the portal's station list of the same days; a site no longer listed has
+#   them null. Coordinates are as reported, in the datum given (NAD83, WGS84, NAD27 or unknown); 0,0 is treated as none.
+schema:
+  - { name: site_id, type: str, description: "The portal's MonitoringLocationIdentifier: organization id, a hyphen, the site id" }
+  - { name: name, type: str, nullable: true, description: Monitoring location name as the organization reports it }
+  - { name: site_type, type: str, nullable: true, description: "MonitoringLocationTypeName, e.g. Stream, Lake, Well, Estuary" }
+  - { name: organization_id, type: str, nullable: true }
+  - { name: organization_name, type: str, nullable: true }
+  - { name: provider, type: str, nullable: true, description: "Database the portal took the results from: NWIS (USGS), STORET (EPA WQX) or another" }
+  - { name: region, type: str, description: "Registry id of the state or territory (us-md)" }
+  - { name: county_fips, type: str, nullable: true, description: Five-digit county FIPS code }
+  - { name: huc8, type: str, nullable: true, description: The 8-digit hydrologic unit (subbasin) }
+  - { name: latitude, type: float, unit: degrees, nullable: true }
+  - { name: longitude, type: float, unit: degrees, nullable: true }
+  - { name: datum, type: str, nullable: true, description: Horizontal datum of the coordinates }
+  - { name: results, type: int, description: Results in the archive for this site (all media and statuses) }
+  - { name: water_results, type: int, description: Of those, results whose medium is Water }
+  - { name: characteristics, type: int, description: Distinct characteristics (CharacteristicName) measured }
+  - { name: first_date, type: date, nullable: true, description: Earliest activity start date }
+  - { name: last_date, type: date, nullable: true, description: Latest activity start date }
+checks:
+  min_rows: 100000
+  rows_min_ratio: 0.99
+  ranges:
+    latitude: [-90, 90]
+    longitude: [-180, 180]
+    results: [1, 100000000]

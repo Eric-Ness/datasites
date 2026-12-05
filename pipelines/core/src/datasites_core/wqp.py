@@ -1,6 +1,7 @@
 """Preserve the Water Quality Portal (WQX 2.2 profiles) as ZIPs of results by state and date window.
 
     python -m datasites_core.wqp --dest D:/datasites-archive --states 10 44
+    python -m datasites_core.wqp --dest D:/datasites-archive --stations      # monitoring locations, by state
 
 One request at a time, with a pause. The portal sends its result count with each answer, so a ZIP is kept only if its CRC is right
 and it has exactly that many rows. Windows above SPLIT results are halved. Undated results fall in no window: each state's
@@ -161,6 +162,51 @@ def run_state(client, folder: Path, state: str, today: date, *, refresh_days: in
     return ok
 
 
+def station_url(state: str) -> str:
+    return f"{BASE}/Station/search?statecode=US:{state}&mimeType=csv&zip=yes"
+
+
+def fetch_stations(client, folder: Path, state: str, *, sleep=time.sleep) -> dict[str, Any]:
+    """One state's monitoring locations (coordinates, type, county, HUC), kept only if the ZIP has exactly the
+    Total-Site-Count rows the portal announced. Today's list, not a history: a rerun fetches it again."""
+    url = station_url(state)
+    part = folder / "partial" / f"stations-{state}.part"
+    part.parent.mkdir(parents=True, exist_ok=True)
+    problem = "no attempt"
+    for attempt in range(MAX_TRIES):
+        res = _request(client, url, sleep=sleep)
+        try:
+            res.raise_for_status()
+            if "total-site-count" not in res.headers:
+                raise ValueError("the answer has no site count")
+            expected = int(res.headers["total-site-count"])
+            with part.open("wb") as fh:
+                for chunk in res.iter_bytes():
+                    fh.write(chunk)
+            rows = count_rows(part)
+            if rows != expected:
+                raise ValueError(f"{rows} rows, the portal said {expected}")
+        except (httpx.TransportError, zipfile.BadZipFile, EOFError, ValueError) as err:
+            problem = f"{type(err).__name__}: {err}"
+            part.unlink(missing_ok=True)
+            sleep(30 * (attempt + 1))
+            continue
+        finally:
+            res.close()
+        sha = hashlib.sha256()
+        with part.open("rb") as fh:
+            while block := fh.read(CHUNK):
+                sha.update(block)
+        row = {"state": state, "url": url, "rows": expected, "sha256": sha.hexdigest(), "bytes": part.stat().st_size}
+        row["retrieved_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        row["name"] = f"wqp-stations-{state}.zip"
+        final = folder / "files" / row["sha256"] / row["name"]
+        final.parent.mkdir(parents=True, exist_ok=True)
+        part.replace(final)
+        return row
+    raise ValueError(problem)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dest", type=Path, required=True)
@@ -168,16 +214,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--refresh-days", type=int, default=0, help="fetch again the windows that end this recently")
     parser.add_argument("--min-free-gb", type=float, default=50)
     parser.add_argument("--pause", type=float, default=3)
+    parser.add_argument("--stations", action="store_true", help="fetch each state's monitoring locations into wqp-stations/")
     args = parser.parse_args(argv)
     ok, today = True, datetime.now(timezone.utc).date()
     with httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=httpx.Timeout(600, connect=15)) as client:
         for state in args.states:
             try:
+                if args.stations:
+                    folder = args.dest / "wqp-stations"
+                    row = fetch_stations(client, folder, state)
+                    _append(folder / "ledger.jsonl", row)
+                    print(f"{state}: {row['rows']} stations, {row['bytes']} bytes", flush=True)
+                    time.sleep(args.pause)
+                    continue
                 ok = run_state(client, args.dest / "wqp", state, today, refresh_days=args.refresh_days, min_free_gb=args.min_free_gb, pause=args.pause) and ok
             except Refused as err:
                 print(f"the portal refused a request, stopping: {err}", file=sys.stderr, flush=True)
                 return 1
-            except httpx.HTTPError as err:
+            except (httpx.HTTPError, ValueError) as err:
                 ok = False
                 print(f"{state}: {type(err).__name__}: {err}", file=sys.stderr, flush=True)
     return 0 if ok else 1
