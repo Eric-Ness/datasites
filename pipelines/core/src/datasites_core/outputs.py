@@ -123,25 +123,31 @@ def iter_series_outputs(contract: Contract, table: pl.DataFrame, location_names:
     yield f"download/{contract.id}.parquet", Output(_parquet(table), PARQUET_TYPE, len(table))
 
 
-def build_table_outputs(contract: Contract, table: pl.DataFrame) -> dict[str, Output]:
+def iter_table_outputs(contract: Contract, table: pl.DataFrame) -> Iterator[tuple[str, Output]]:
+    """The table's files one at a time, so a big table (water-quality-measures: 21 million rows) never has every
+    partition's JSON and CSV in memory at once."""
     table = sort_table(contract, table)
     units = {c.name: c.unit for c in contract.schema if c.unit}
     meta = {**_source_meta(contract), "key": list(contract.key), "units": units}
-    outputs: dict[str, Output] = {}
 
-    def add(name: str, rows: pl.DataFrame, extra: dict) -> None:
+    def files(name: str, rows: pl.DataFrame, extra: dict) -> Iterator[tuple[str, Output]]:
         body = '{"meta":' + _dumps({**meta, **extra, "rows": len(rows)}) + ',"rows":' + _json_rows(rows) + "}"
-        outputs[f"table/{name}.json"] = Output(body.encode(), JSON_TYPE, len(rows))
-        outputs[f"table/{name}.csv"] = Output(_csv(rows), CSV_TYPE, len(rows))
+        yield f"table/{name}.json", Output(body.encode(), JSON_TYPE, len(rows))
+        yield f"table/{name}.csv", Output(_csv(rows), CSV_TYPE, len(rows))
 
     if contract.partition:
-        for (value,), group in table.partition_by(contract.partition, as_dict=True, maintain_order=True).items():
-            add(str(value), group, {"partition": {contract.partition: value}})
+        # one partition's rows at a time, by index: partition_by would copy the whole table at once
+        groups = table.select(contract.partition).with_row_index("_row").group_by(contract.partition, maintain_order=True).agg("_row")
+        for value, rows in groups.iter_rows():
+            yield from files(str(value), table[rows], {"partition": {contract.partition: value}})
     if len(table) <= TABLE_ALL_MAX_ROWS:
-        add("all", table, {})
-    outputs[f"download/{contract.id}.csv"] = Output(_csv(table), CSV_TYPE, len(table))
-    outputs[f"download/{contract.id}.parquet"] = Output(_parquet(table), PARQUET_TYPE, len(table))
-    return outputs
+        yield from files("all", table, {})
+    yield f"download/{contract.id}.csv", Output(_csv(table), CSV_TYPE, len(table))
+    yield f"download/{contract.id}.parquet", Output(_parquet(table), PARQUET_TYPE, len(table))
+
+
+def build_table_outputs(contract: Contract, table: pl.DataFrame) -> dict[str, Output]:
+    return dict(iter_table_outputs(contract, table))
 
 
 def content_type_for(path: str) -> str:

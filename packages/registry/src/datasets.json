@@ -5875,6 +5875,284 @@
     "partition": null
   },
   {
+    "site": "waterdata",
+    "id": "water-quality-measures",
+    "kind": "table",
+    "title": "Water quality by site and year (Water Quality Portal)",
+    "description": "Yearly summaries of 23 key water quality measures at every monitoring location that has them in the Water Quality Portal, archived 2-4 December 2026: water temperature, pH, specific conductance, dissolved oxygen, turbidity, total dissolved and suspended solids, chloride, Secchi depth, chlorophyll a, phosphorus, nitrate, nitrate plus nitrite, total nitrogen, ammonia, E. coli, enterococci, fecal coliform, lead, arsenic, mercury, PFOS and PFOA. For each site, measure, sample fraction, speciation, unit and year: how many results there were, how many were non-detects, and the minimum, median and maximum of the rest. Sites are described in water-quality-sites.",
+    "cadence": "P100Y",
+    "check_every": "P100Y",
+    "sla": "P100Y",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "Water Quality Portal, Result (resultPhysChem) profile, archived 2-4 December 2026",
+      "publisher": "National Water Quality Monitoring Council, US Geological Survey and US Environmental Protection Agency",
+      "url": "https://www.waterqualitydata.us/",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "National Water Quality Monitoring Council, Water Quality Portal, https://www.waterqualitydata.us/, data retrieved 2-4 December 2026."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "site_id",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The portal's MonitoringLocationIdentifier (see water-quality-sites)"
+      },
+      {
+        "name": "measure",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "temperature, ph, specific_conductance, dissolved_oxygen, turbidity, total_dissolved_solids, total_suspended_solids, chloride, secchi_depth, chlorophyll_a, phosphorus, nitrate, nitrate_nitrite, total_nitrogen, ammonia, e_coli, enterococcus, fecal_coliform, lead, arsenic, mercury, pfos or pfoa"
+      },
+      {
+        "name": "fraction",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Sample fraction as reported (Total, Dissolved, Recoverable, ...); empty if none"
+      },
+      {
+        "name": "speciation",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Method speciation as reported (as N, as NO3, as P, ...); empty if none"
+      },
+      {
+        "name": "unit",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Unit as reported (litre written L); empty if none"
+      },
+      {
+        "name": "year",
+        "type": "year",
+        "unit": null,
+        "nullable": false,
+        "description": "Year of the activity start date"
+      },
+      {
+        "name": "region",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Registry id of the state or territory (us-md)"
+      },
+      {
+        "name": "region_measure",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The table file the row is in: region and measure (us-md-nitrate)"
+      },
+      {
+        "name": "results",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Results counted"
+      },
+      {
+        "name": "detected",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Results with a numeric value that were not non-detects"
+      },
+      {
+        "name": "non_detects",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Results reported below the detection or reporting limit"
+      },
+      {
+        "name": "min",
+        "type": "float",
+        "unit": null,
+        "nullable": true,
+        "description": "Smallest detected value; null if none were detected"
+      },
+      {
+        "name": "median",
+        "type": "float",
+        "unit": null,
+        "nullable": true,
+        "description": "Median detected value"
+      },
+      {
+        "name": "max",
+        "type": "float",
+        "unit": null,
+        "nullable": true,
+        "description": "Largest detected value"
+      }
+    ],
+    "key": [
+      "site_id",
+      "measure",
+      "fraction",
+      "speciation",
+      "unit",
+      "year"
+    ],
+    "partition": "region_measure"
+  },
+  {
+    "site": "waterdata",
+    "id": "water-quality-sites",
+    "kind": "table",
+    "title": "Water quality monitoring sites (Water Quality Portal)",
+    "description": "Every monitoring location with results in the Water Quality Portal's physical and chemical results profile (WQX 2.2), as archived by state and year on 2-4 December 2026: who monitors it, where it is, what kind of site it is, how many results it has and over which dates. Counts include every result, of any medium or status; the yearly summaries of key measures are in water-quality-measures, under the same site ids.",
+    "cadence": "P100Y",
+    "check_every": "P100Y",
+    "sla": "P100Y",
+    "discontinued": false,
+    "needs_credentials": false,
+    "source": {
+      "name": "Water Quality Portal, Result (resultPhysChem) and Station profiles, archived 2-4 December 2026",
+      "publisher": "National Water Quality Monitoring Council, US Geological Survey and US Environmental Protection Agency",
+      "url": "https://www.waterqualitydata.us/",
+      "license": "LicenseRef-US-Government-Work",
+      "commercial_ok": true,
+      "attribution": "National Water Quality Monitoring Council, Water Quality Portal, https://www.waterqualitydata.us/, data retrieved 2-4 December 2026."
+    },
+    "series": {},
+    "locations": {},
+    "schema": [
+      {
+        "name": "site_id",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "The portal's MonitoringLocationIdentifier: organization id, a hyphen, the site id"
+      },
+      {
+        "name": "name",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Monitoring location name as the organization reports it"
+      },
+      {
+        "name": "site_type",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "MonitoringLocationTypeName, e.g. Stream, Lake, Well, Estuary"
+      },
+      {
+        "name": "organization_id",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": null
+      },
+      {
+        "name": "organization_name",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": null
+      },
+      {
+        "name": "provider",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Database the portal took the results from: NWIS (USGS), STORET (EPA WQX) or another"
+      },
+      {
+        "name": "region",
+        "type": "str",
+        "unit": null,
+        "nullable": false,
+        "description": "Registry id of the state or territory (us-md)"
+      },
+      {
+        "name": "county_fips",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Five-digit county FIPS code"
+      },
+      {
+        "name": "huc8",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "The 8-digit hydrologic unit (subbasin)"
+      },
+      {
+        "name": "latitude",
+        "type": "float",
+        "unit": "degrees",
+        "nullable": true,
+        "description": null
+      },
+      {
+        "name": "longitude",
+        "type": "float",
+        "unit": "degrees",
+        "nullable": true,
+        "description": null
+      },
+      {
+        "name": "datum",
+        "type": "str",
+        "unit": null,
+        "nullable": true,
+        "description": "Horizontal datum of the coordinates"
+      },
+      {
+        "name": "results",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Results in the archive for this site (all media and statuses)"
+      },
+      {
+        "name": "water_results",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Of those"
+      },
+      {
+        "name": "characteristics",
+        "type": "int",
+        "unit": null,
+        "nullable": false,
+        "description": "Distinct characteristics (CharacteristicName) measured"
+      },
+      {
+        "name": "first_date",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Earliest activity start date"
+      },
+      {
+        "name": "last_date",
+        "type": "date",
+        "unit": null,
+        "nullable": true,
+        "description": "Latest activity start date"
+      }
+    ],
+    "key": [
+      "site_id"
+    ],
+    "partition": "region"
+  },
+  {
     "site": "wildfiredata",
     "id": "active-fires",
     "kind": "table",

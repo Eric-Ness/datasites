@@ -61,3 +61,23 @@ def test_big_windows_are_split_reruns_skip_and_the_gap_to_the_state_total_is_rec
     assert go() and len(gets) == 3  # nothing fetched again
     assert [r["rows"] for r in a.read_ledger(tmp_path)] == [4, 4]
     assert '"difference": 1' in (tmp_path / "totals.jsonl").read_text()
+
+
+def stations_zip(rows):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("station.csv", "MonitoringLocationIdentifier,MonitoringLocationName\n" + "".join(f'S-{i},"a\nb"\n' for i in range(rows)))
+    return out.getvalue()
+
+
+def test_a_station_list_is_kept_only_with_the_announced_count(tmp_path):
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        n = 3 if len(seen) > 1 else 2
+        return httpx.Response(200, content=stations_zip(n), headers={"total-site-count": "3"})
+
+    row = wqp.fetch_stations(client(handler), tmp_path, "44", sleep=lambda s: None)
+    assert len(seen) == 2 and "Station/search?statecode=US:44" in seen[0]  # the short first answer was retried
+    assert row["rows"] == 3 and (tmp_path / "files" / row["sha256"] / "wqp-stations-44.zip").exists()

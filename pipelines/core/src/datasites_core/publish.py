@@ -40,7 +40,7 @@ from . import __version__ as core_version
 from .contracts import Contract, site_contracts
 from .fetch import CollectContext, Fetched, Fetcher, fetch, http_date_to_iso
 from .layout import blob_key, catalog_key, manifest_key, raw_key, state_key, version_key
-from .outputs import Kept, Output, build_table_outputs, content_type_for, coverage, iter_series_outputs
+from .outputs import Kept, Output, content_type_for, coverage, iter_series_outputs, iter_table_outputs
 from .retention import load_candidates
 from .store import PreconditionFailed, Store, dumps, get_json, put_json
 from .validate import DataWarning, Report, validate_files, validate_series, validate_table
@@ -514,7 +514,7 @@ def run_dataset(
                 locations = {loc: known.get(loc) or dynamic.get(loc) or loc for loc in present}
                 outputs = iter_series_outputs(contract, frame, locations)  # streamed: never all in memory
             else:
-                outputs = build_table_outputs(contract, frame).items()
+                outputs = iter_table_outputs(contract, frame)  # streamed, like series
             table = frame
 
         steps.done("building")

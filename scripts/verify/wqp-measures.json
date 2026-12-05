@@ -1,0 +1,108 @@
+{
+  "measures": {
+    "temperature": [
+      "Temperature, water"
+    ],
+    "ph": [
+      "pH"
+    ],
+    "specific_conductance": [
+      "Specific conductance"
+    ],
+    "dissolved_oxygen": [
+      "Dissolved oxygen (DO)"
+    ],
+    "turbidity": [
+      "Turbidity"
+    ],
+    "total_dissolved_solids": [
+      "Total dissolved solids"
+    ],
+    "total_suspended_solids": [
+      "Total suspended solids"
+    ],
+    "chloride": [
+      "Chloride"
+    ],
+    "secchi_depth": [
+      "Depth, Secchi disk depth"
+    ],
+    "chlorophyll_a": [
+      "Chlorophyll a"
+    ],
+    "phosphorus": [
+      "Phosphorus",
+      "Total Phosphorus, mixed forms"
+    ],
+    "nitrate": [
+      "Nitrate"
+    ],
+    "nitrate_nitrite": [
+      "Nitrate + Nitrite",
+      "Inorganic nitrogen (nitrate and nitrite)",
+      "Inorganic nitrogen (nitrate and nitrite) ***retired***use Nitrate + Nitrite"
+    ],
+    "total_nitrogen": [
+      "Total Nitrogen, mixed forms",
+      "Nitrogen, mixed forms (NH3), (NH4), organic, (NO2) and (NO3)",
+      "Total Nitrogen, mixed forms (NH3), (NH4), organic, (NO2) and (NO3)",
+      "Nutrient-nitrogen***retired***use TOTAL NITROGEN, MIXED FORMS with speciation AS N"
+    ],
+    "ammonia": [
+      "Ammonia",
+      "Ammonia and ammonium",
+      "Ammonia-nitrogen"
+    ],
+    "e_coli": [
+      "Escherichia coli"
+    ],
+    "enterococcus": [
+      "Enterococcus"
+    ],
+    "fecal_coliform": [
+      "Fecal Coliform"
+    ],
+    "lead": [
+      "Lead"
+    ],
+    "arsenic": [
+      "Arsenic"
+    ],
+    "mercury": [
+      "Mercury"
+    ],
+    "pfos": [
+      "Perfluorooctanesulfonate",
+      "Perfluorooctane sulfonic acid",
+      "Perfluorooctanesulfonate (PFOS)"
+    ],
+    "pfoa": [
+      "Perfluorooctanoic acid",
+      "PFOA ion",
+      "Perfluorooctanoate (anionic form)"
+    ]
+  },
+  "non_detect": [
+    "*Non-detect",
+    "*Not Detected",
+    "*Not detected",
+    "Below Detection Limit",
+    "Below Method Detection Limit",
+    "Below Reporting Limit",
+    "Below Sample-specific Detect Limit",
+    "Below System Detection Limit",
+    "Not Detected",
+    "Not Detected at Detection Limit",
+    "Not Detected at Reporting Limit"
+  ],
+  "unit_spellings": [
+    [
+      "/l(\\s|$)",
+      "/L$1"
+    ],
+    [
+      "/100ml(\\s|$)",
+      "/100mL$1"
+    ]
+  ]
+}
