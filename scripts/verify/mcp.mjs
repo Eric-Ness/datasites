@@ -114,9 +114,31 @@ check(`DE block groups with ${column} >= ${threshold} equal the API's count`, qu
 const top = Math.max(...de.rows.map((r) => r[column]).filter((v) => typeof v === "number"));
 check(`DE's highest ${column} equals the API's`, query.data.rows?.[0]?.[column] === top, String(query.data.rows?.[0]?.[column]));
 
-// 6. The worst case: California is too big to query and gets download links that work.
-const ca = await tool("query_table", { dataset: "ejscreen-block-groups", partition: "CA", limit: 1 });
-check("EJScreen CA is answered as too big, with links", ca.isError && /too big/.test(ca.data.error ?? "") && Boolean(ca.data.partition_csv), ca.data.error ?? ca.text.slice(0, 120));
+// 6. Partitions over 10 MB are answered from the Parquet file. Oregon (13 MB) is checked row for row against its
+//    partition JSON, filtered and sorted here; California (112 MB, the worst case) must answer at all.
+const or = await apiJson("pollutiondata", "/v1/ejscreen-block-groups/table/OR.json");
+const orWant = or.rows
+  .map((r, i) => ({ r, i }))
+  .filter(({ r }) => r.edition === 2024 && typeof r[column] === "number" && r[column] >= threshold)
+  .sort((a, b) => b.r[column] - a.r[column] || a.i - b.i)
+  .map(({ r }) => ({ block_group: r.block_group, population: r.population, [column]: r[column] }));
+const orGot = await tool("query_table", {
+  dataset: "ejscreen-block-groups",
+  partition: "OR",
+  filters: [{ column: "edition", op: "eq", value: 2024 }, { column, op: "gte", value: threshold }],
+  columns: ["block_group", "population", column],
+  sort: { column, descending: true },
+  limit: 40,
+});
+check("EJScreen OR (over 10 MB) is read from the Parquet file", /Parquet download/.test(orGot.data.read_from ?? ""), orGot.data.read_from ?? orGot.text.slice(0, 160));
+check(`EJScreen OR 2024 block groups with ${column} >= ${threshold} equal the API's count`, orGot.data.matched === orWant.length, `${orGot.data.matched} vs ${orWant.length}`);
+check("EJScreen OR's top 40 rows equal the API's, in order", same(orGot.data.rows, orWant.slice(0, 40)), JSON.stringify(orGot.data.rows?.[0]));
+const ca = await tool("query_table", { dataset: "ejscreen-block-groups", partition: "CA", filters: [{ column: "edition", op: "eq", value: 2024 }], columns: ["block_group", "state", "edition"], limit: 5 });
+check(
+  "EJScreen CA (112 MB) answers rows from the Parquet file",
+  !ca.isError && ca.data.matched > 20_000 && ca.data.rows?.length === 5 && ca.data.rows.every((r) => r.block_group.startsWith("06") && r.edition === 2024),
+  ca.data.error ?? `${ca.data.matched} matched`,
+);
 
 // 7. get_download_link points at the API's files, which answer with the stated size.
 const link = await tool("get_download_link", { dataset: "ejscreen-block-groups", format: "parquet" });

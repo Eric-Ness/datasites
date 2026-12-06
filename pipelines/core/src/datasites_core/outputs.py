@@ -21,6 +21,9 @@ JSON_TYPE = "application/json"
 CSV_TYPE = "text/csv; charset=utf-8"
 PARQUET_TYPE = "application/vnd.apache.parquet"
 TABLE_ALL_MAX_ROWS = 50_000  # above this, table/all.* is skipped and clients use download/ or partitions
+# A table's Parquet download is written partition by partition in row groups of at most this many rows, so a reader
+# (the MCP server's query_table) can fetch one partition's row groups by range without reading the rest.
+TABLE_PARQUET_ROW_GROUP = 50_000
 
 CONTENT_TYPES = {
     ".json": JSON_TYPE,
@@ -65,9 +68,9 @@ def _csv(df: pl.DataFrame) -> bytes:
     return df.write_csv(line_terminator="\n").encode()
 
 
-def _parquet(df: pl.DataFrame) -> bytes:
+def _parquet(df: pl.DataFrame, row_group_size: int | None = None) -> bytes:
     buf = io.BytesIO()
-    df.write_parquet(buf, compression="zstd", statistics=True)
+    df.write_parquet(buf, compression="zstd", statistics=True, row_group_size=row_group_size)
     return buf.getvalue()
 
 
@@ -143,7 +146,10 @@ def iter_table_outputs(contract: Contract, table: pl.DataFrame) -> Iterator[tupl
     if len(table) <= TABLE_ALL_MAX_ROWS:
         yield from files("all", table, {})
     yield f"download/{contract.id}.csv", Output(_csv(table), CSV_TYPE, len(table))
-    yield f"download/{contract.id}.parquet", Output(_parquet(table), PARQUET_TYPE, len(table))
+    # Partition-first, keeping key order inside each partition: every partition is one run of rows, in the order of
+    # its table/<partition> files.
+    bulk = table.sort(contract.partition, maintain_order=True) if contract.partition else table
+    yield f"download/{contract.id}.parquet", Output(_parquet(bulk, TABLE_PARQUET_ROW_GROUP), PARQUET_TYPE, len(table))
 
 
 def build_table_outputs(contract: Contract, table: pl.DataFrame) -> dict[str, Output]:

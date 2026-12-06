@@ -147,6 +147,12 @@ Countries, states and counties come from `packages/geo` (`datasites_core.geo` in
 | table | `table/<partition>.json` and `.csv`, `table/all.*` (if ≤ 50,000 rows), `download/<id>.*` | `/v1/<id>/table/<partition>.json` |
 | files | whatever `build()` returns, at those paths | `/v1/<id>/<path>` |
 
+A table's `download/<id>.parquet` is written partition by partition (nulls first), each partition in its
+`table/<partition>` files' order, in row groups of at most 50,000 rows. The MCP server's `query_table` reads a partition
+over 10 MB from it by range, fetching only that partition's row groups ([MCP.md](MCP.md)). The CSV download stays in key
+order. A table built before this layout keeps a key-order Parquet file until it is next rebuilt; bump its contract
+`version` to force that.
+
 ### Retention
 
 The weekly `storage-gc` workflow runs `datasites gc` (`pipelines/core/src/datasites_core/retention.py`):

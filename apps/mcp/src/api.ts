@@ -23,9 +23,12 @@ export function findDataset(id: string): { dataset: Dataset; site: Site } | null
   return dataset && site ? { dataset, site } : null;
 }
 
-export function apiGet(ctx: Ctx, site: Site, path: string): Promise<Response> {
+export function apiGet(ctx: Ctx, site: Site, path: string, init: { method?: "GET" | "HEAD"; headers?: Record<string, string> } = {}): Promise<Response> {
   const env = { DATA: ctx.env.DATA, ENV: ctx.env.ENV } as unknown as Env;
-  const req = new Request(`https://api.${site.domain}${path}`, { headers: { "user-agent": "datasites-mcp" } });
+  const req = new Request(`https://api.${site.domain}${path}`, {
+    method: init.method ?? "GET",
+    headers: { "user-agent": "datasites-mcp", ...init.headers },
+  });
   return Promise.resolve(app.fetch(req, env, ctx.exec));
 }
 

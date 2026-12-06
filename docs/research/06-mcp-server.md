@@ -161,8 +161,10 @@ Prices from Cloudflare's pages on the day [V]:
    [docs/MCP.md](../MCP.md). `apps/mcp` with `search_datasets`, `describe_dataset`, `get_series` and `get_download_link`, plus
    `query_table` for tables whose partitions are under 10 MB. No sign-in plus header keys, metering, limits per vendor range, tests,
    staging and production deploys, and a check in `scripts/verify/`. Try it in Claude (web and Code) and VS Code.
-3. **Large tables.** The Parquet range-read trial on EJScreen California, then either Parquet or query shards for every table over
-   10 MB.
+3. **Large tables.** Done 6 December 2026: option 1 (Parquet by range) held up, so no query shards. On EJScreen California a
+   query reads 4 of 18 row groups and uses 0.5-1 s of CPU in the Worker. Ten tables have partitions over 10 MB; all are
+   answered from Parquet. Table Parquet files are now written partition-first in 50,000-row groups; water-quality-measures,
+   whose key-order file scatters a partition over most of it, gets that layout when it is rebuilt (contract version 2).
 4. **Self-serve keys** with GitHub sign-in, for the API and MCP together, then a page on each site saying how to connect an assistant.
 5. **OAuth, if wanted for ChatGPT,** and a listing in the public MCP registry and Anthropic's connector directory.
 

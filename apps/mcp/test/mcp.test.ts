@@ -8,8 +8,9 @@ import { sharedRange } from "../src/access";
 import { apiBaseFor } from "../src/api";
 import { findPlaces, placeName } from "../src/places";
 import worker from "../src/index";
-import { inRange, matches, MAX_CHARS } from "../src/tools";
-import { CURRENT, DE_ROWS, EJ_VERSION, LONG_SERIES, seededBucket } from "./fixtures";
+import { matches } from "../src/filter";
+import { inRange, MAX_CHARS } from "../src/tools";
+import { CA_ROWS, CURRENT, DE_ROWS, EJ_OLD, EJ_PARQUET, EJ_VERSION, LONG_SERIES, seededBucket } from "./fixtures";
 
 /** A fixed-window limiter: the first `max` calls per key succeed. */
 class WindowLimiter {
@@ -270,12 +271,35 @@ describe("query_table", () => {
     expect(r.data.rows[0].block_group).toBe(DE_ROWS[1]!.block_group);
   });
 
-  it("answers a partition over 10 MB as too big, with download links", async () => {
-    const r = await call("query_table", { dataset: "ejscreen-block-groups", partition: "ca" });
-    expect(r.isError).toBe(true);
-    expect(r.data.error).toMatch(/too big/);
+  it("answers a partition over 10 MB from the Parquet file, as its JSON would", async () => {
+    const r = await call("query_table", {
+      dataset: "ejscreen-block-groups",
+      partition: "ca",
+      filters: [{ column: "ej_pm25", op: "gte", value: 50 }],
+      sort: { column: "ej_pm25", descending: true },
+      columns: ["block_group", "edition", "ej_pm25"],
+      limit: 20,
+    });
+    expect(r.isError).toBe(false);
+    const want = CA_ROWS.filter((row) => typeof row.ej_pm25 === "number" && row.ej_pm25 >= 50).sort((a, b) => (b.ej_pm25 as number) - (a.ej_pm25 as number));
+    expect(r.data.matched).toBe(want.length);
+    expect(r.data.rows).toEqual(want.slice(0, 20).map((row) => ({ block_group: row.block_group, edition: row.edition, ej_pm25: row.ej_pm25 })));
+    expect(r.data.read_from).toMatch(/Parquet download \(the partition is 11 MB\)/);
+    expect(r.data.units).toEqual({ ej_pm25: "percentile" });
+    expect(r.data.cite.version).toBe(EJ_VERSION);
     expect(r.data.partition_csv).toBe("https://api.pollutiondata.dev/v1/ejscreen-block-groups/table/CA.csv");
-    expect(r.data.downloads[0].url).toBe("https://api.pollutiondata.dev/v1/ejscreen-block-groups/download/ejscreen-block-groups.parquet");
+
+    // Unsorted pages come in the partition's own order.
+    const page = await call("query_table", { dataset: "ejscreen-block-groups", filters: [{ column: "state", op: "eq", value: "CA" }], offset: 395, limit: 50 });
+    expect(page.data.matched).toBe(CA_ROWS.length);
+    expect(page.data.rows).toEqual(CA_ROWS.slice(395));
+  });
+
+  it("answers a partition over 10 MB with download links when there is no Parquet file to read", async () => {
+    const r = await call("query_table", { dataset: "ejscreen-block-groups", partition: "CA", version: EJ_OLD });
+    expect(r.isError).toBe(true);
+    expect(r.data.error).toMatch(/11 MB; too big to read whole, and this version has no Parquet file/);
+    expect(r.data.partition_csv).toBe(`https://api.pollutiondata.dev/v1/ejscreen-block-groups@${EJ_OLD}/table/CA.csv`);
   });
 
   it("names the columns or partitions when one is wrong", async () => {
@@ -299,7 +323,7 @@ describe("get_download_link", () => {
   it("lists the full files and the per-file URL pattern", async () => {
     const r = await call("get_download_link", { dataset: "ejscreen-block-groups", format: "parquet" });
     expect(r.data.downloads).toEqual([
-      { name: "ejscreen-block-groups.parquet", bytes: 4, url: "https://api.pollutiondata.dev/v1/ejscreen-block-groups/download/ejscreen-block-groups.parquet" },
+      { name: "ejscreen-block-groups.parquet", bytes: EJ_PARQUET.byteLength, url: "https://api.pollutiondata.dev/v1/ejscreen-block-groups/download/ejscreen-block-groups.parquet" },
     ]);
     expect(r.data.one_partition_csv).toBe("https://api.pollutiondata.dev/v1/ejscreen-block-groups/table/{partition}.csv");
   });
