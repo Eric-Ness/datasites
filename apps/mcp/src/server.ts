@@ -106,7 +106,8 @@ export function buildServer(ctx: Ctx, caller: Caller, colo: string): McpServer {
       title: "Query a table",
       description:
         "Rows of one partition of a table dataset, filtered, sorted and limited (at most 200 rows), with the total that " +
-        "matched. Partitions over 10 MB can't be queried here; the answer gives download links instead.",
+        "matched. Big partitions are read from the Parquet file and take a few seconds; the few too big even for that get " +
+        "download links instead.",
       inputSchema: queryInput,
       annotations: READ_ONLY,
     },

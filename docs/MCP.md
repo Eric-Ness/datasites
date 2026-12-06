@@ -66,9 +66,20 @@ What every answer does:
 - **Explains its errors.** An unknown dataset, series, location, column or partition gets a message listing what exists.
 - **Takes a version.** Most tools accept `version` (an id from `describe_dataset`), so an answer can be reproduced.
 
-**Known limit:** `query_table` reads a partition whole, so partitions over 10 MB get download links instead of rows.
-That covers most EJScreen states (California is 112 MB) and the largest echo-facilities, svi-tract and
-water-quality-sites partitions. Phase 3 of the plan adds ranged reads of the Parquet files for these.
+**Big partitions.** `query_table` reads a partition's JSON whole when it is at most 10 MB. A bigger one (most EJScreen
+states, the largest echo-facilities, svi-tract, water-quality-sites and water-quality-measures partitions) is answered
+from the dataset's Parquet download by HTTP range reads, with `read_from` saying so. The answer is the same either way:
+the Parquet file holds the same rows, in the same order within each partition.
+
+- **What it reads:** only the row groups whose statistics can hold the partition, then only the columns the filters and
+  sort need, then the returned columns only where the page's rows are.
+- **Layout:** since phase 3 the pipeline writes each table's Parquet file partition by partition, in row groups of
+  50,000 rows, so a partition is one run of row groups. Files published before that are in key order, which the
+  reader handles too, but slower.
+- **Limit:** an answer may scan at most 1,500,000 rows for matches. A partition scattered over more of a file (a
+  water-quality-measures file in key order, before its rebuild) gets download links instead.
+- **Time:** a few hundred milliseconds to a few seconds, most of it decompressing; wide tables sorted on a column take
+  longest (echo-facilities has 60 columns).
 
 ## Limits and keys
 

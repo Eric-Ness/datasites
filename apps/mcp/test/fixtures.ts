@@ -1,11 +1,17 @@
 // The API's co2-monthly fixtures plus an EJScreen table (pollutiondata) with a small partition (DE) and one over the
-// query limit (CA), and a long co2 series for the size cap. Dataset ids are real registry ids, because the tools
-// look datasets up in the bundled registry.
+// 10 MB read-whole limit (CA), answered from a real Parquet file (test/fixtures/make_parquet.py), and a long co2
+// series for the size cap. An older EJScreen version has no Parquet file. Dataset ids are real registry ids, because
+// the tools look datasets up in the bundled registry.
+import { readFileSync } from "node:fs";
 import { keys, type Catalog, type Manifest, type VersionDoc } from "@datasites/api/types";
 import { seededBucket as apiBucket } from "../../api/test/fixtures";
 
 export { CURRENT, OLD } from "../../api/test/fixtures";
 export const EJ_VERSION = "2026-12-04.52381738e5";
+export const EJ_OLD = "2026-11-01.1111111111";
+export const EJ_PARQUET = new Uint8Array(readFileSync(new URL("./fixtures/ejscreen.parquet", import.meta.url)));
+/** The CA partition rows the Parquet file holds, as the pipeline wrote them to table/CA.json. */
+export const CA_ROWS = JSON.parse(readFileSync(new URL("./fixtures/ejscreen-CA.json", import.meta.url), "utf8")) as Record<string, unknown>[];
 
 export const DE_ROWS = [
   { block_group: "100010401001", edition: 2024, state: "DE", population: 1200, demographic_index: 41.5, ej_pm25: 60.1 },
@@ -37,14 +43,14 @@ export function seededBucket() {
   r2.putText(keys.blob(blobs.de), de);
   r2.putText(keys.blob(blobs.deCsv), "block_group\n");
   r2.objects.set(keys.blob(blobs.ca), new Uint8Array(10_500_000).fill(32)); // 10.5 MB: over the query limit
-  r2.putText(keys.blob(blobs.parquet), "PAR1");
+  r2.objects.set(keys.blob(blobs.parquet), EJ_PARQUET);
 
   const manifest: Manifest = {
     site: "pollutiondata",
     dataset: "ejscreen-block-groups",
     current: EJ_VERSION,
     published_at: "2026-12-04T12:00:00Z",
-    previous: [],
+    previous: [EJ_OLD],
     snapshots: {},
     quarantined: [],
     rev: 1,
@@ -72,10 +78,13 @@ export function seededBucket() {
       "table/DE.json": { blob: blobs.de, bytes: de.length, rows: 3, type: "application/json" },
       "table/DE.csv": { blob: blobs.deCsv, bytes: 12, rows: 3, type: "text/csv; charset=utf-8" },
       "table/CA.json": { blob: blobs.ca, bytes: 10_500_000, rows: 25_000, type: "application/json" },
-      "download/ejscreen-block-groups.parquet": { blob: blobs.parquet, bytes: 4, rows: 25_003, type: "application/vnd.apache.parquet" },
+      "download/ejscreen-block-groups.parquet": { blob: blobs.parquet, bytes: EJ_PARQUET.byteLength, rows: 600, type: "application/vnd.apache.parquet" },
     },
   };
   r2.putJson(keys.version("pollutiondata", "ejscreen-block-groups", EJ_VERSION), doc);
+  const old: VersionDoc = { ...doc, version: EJ_OLD, files: { ...doc.files } };
+  delete old.files["download/ejscreen-block-groups.parquet"];
+  r2.putJson(keys.version("pollutiondata", "ejscreen-block-groups", EJ_OLD), old);
   const catalog: Catalog = {
     site: "pollutiondata",
     datasets: [

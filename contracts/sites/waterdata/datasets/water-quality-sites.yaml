@@ -1,5 +1,5 @@
 id: water-quality-sites
-version: 1                       # bump on any schema change; forces a rebuild
+version: 2                       # bump on any schema change; forces a rebuild (2: Parquet download written partition-first, 2026-12-06)
 kind: table
 title: Water quality monitoring sites (Water Quality Portal)
 description: >-

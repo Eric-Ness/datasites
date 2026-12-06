@@ -5,12 +5,19 @@ import type { Dataset, Site } from "@datasites/registry";
 import { datasets } from "@datasites/registry";
 import { z } from "zod";
 import { apiGet, apiJson, findDataset, liveSites, pageUrl, publicUrl, type Ctx } from "./api";
+import { OPS, matches, sortOrder, type Op, type Value } from "./filter";
+import { metadataFor, queryParquet } from "./parquet";
 import { findPlaces, placeName } from "./places";
 
 /** The most a tool answer may hold. Anything bigger is cut to fit and points to a file instead. */
 export const MAX_CHARS = 25_000;
-/** The biggest table partition query_table reads whole. Bigger ones get download links (phase 3 adds range reads). */
+/** The biggest table partition query_table reads whole; bigger ones are answered from the Parquet download by range. */
 export const MAX_TABLE_BYTES = 10_000_000;
+/**
+ * The most rows a Parquet answer scans for matches (the row groups that can hold the partition). About 1.5 s of CPU
+ * for a few columns; past it the answer is download links. Tables written partition-first stay far below it.
+ */
+export const MAX_SCAN_ROWS = 1_500_000;
 export const MAX_ROWS = 200;
 
 export interface ToolResult {
@@ -365,9 +372,6 @@ export async function getSeries(
 // ---- query_table ----------------------------------------------------------------------------------------------
 
 const VALUE = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const OPS = ["eq", "ne", "lt", "lte", "gt", "gte", "contains", "in"] as const;
-type Op = (typeof OPS)[number];
-type Value = string | number | boolean | null;
 
 export const queryInput = {
   dataset: DATASET,
@@ -389,50 +393,6 @@ export const queryInput = {
   offset: z.number().int().min(0).optional().describe("Skip this many matching rows first, to page through results."),
   version: VERSION,
 };
-
-function same(v: unknown, want: Value): boolean {
-  if (v === null || v === undefined || want === null) return (v ?? null) === want;
-  if (typeof v === "number") return typeof want === "number" ? v === want : want !== "" && Number(want) === v;
-  if (typeof v === "boolean") return v === (typeof want === "string" ? want.toLowerCase() === "true" : want);
-  return String(v).toLowerCase() === String(want).toLowerCase();
-}
-
-function order(v: unknown, want: Value): number | null {
-  if (v === null || v === undefined || want === null) return null;
-  if (typeof v === "number") {
-    const n = Number(want);
-    return Number.isNaN(n) ? null : v - n;
-  }
-  const a = String(v);
-  const b = String(want);
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-export function matches(v: unknown, op: Op, want: Value | Value[]): boolean {
-  if (op === "in") return Array.isArray(want) && want.some((w) => same(v, w));
-  if (Array.isArray(want)) return false;
-  switch (op) {
-    case "eq":
-      return same(v, want);
-    case "ne":
-      return !same(v, want);
-    case "contains":
-      return v !== null && v !== undefined && String(v).toLowerCase().includes(String(want).toLowerCase());
-    default: {
-      const c = order(v, want);
-      if (c === null) return false;
-      return op === "lt" ? c < 0 : op === "lte" ? c <= 0 : op === "gt" ? c > 0 : c >= 0;
-    }
-  }
-}
-
-function compare(a: unknown, b: unknown): number {
-  const an = a === null || a === undefined;
-  const bn = b === null || b === undefined;
-  if (an || bn) return an === bn ? 0 : an ? 1 : -1; // nulls last
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b));
-}
 
 export async function queryTable(
   ctx: Ctx,
@@ -469,55 +429,109 @@ export async function queryTable(
   if (!partition) return fail(`${d.id} has no partition "${wanted}". ${partList()}`);
 
   const path = `/v1/${ref(d, args.version)}/table/${encodeURIComponent(partition)}`;
-  const res = await apiGet(ctx, site, `${path}.json`);
+  const res = await apiGet(ctx, site, `${path}.json`, { method: "HEAD" });
   if (!res.ok) {
-    const p = (await res.json().catch(() => null)) as { detail?: string } | null;
+    const p = (await apiGet(ctx, site, `${path}.json`).then((r) => r.json()).catch(() => null)) as { detail?: string } | null;
     return fail(`${d.id}: ${p?.detail ?? `HTTP ${res.status}`}`);
   }
-  const bytes = Number(res.headers.get("content-length") ?? 0);
-  if (bytes > MAX_TABLE_BYTES) {
-    await res.body?.cancel();
-    const meta = await apiJson<Meta>(ctx, site, `/v1/${ref(d, args.version)}`);
-    const downloads = meta.ok ? meta.body.downloads.map((x) => ({ name: x.name, bytes: x.bytes, url: publicUrl(ctx, site, x.url) })) : [];
-    return fail(
-      JSON.stringify({
-        error: `Partition ${partition} of ${d.id} is ${(bytes / 1e6).toFixed(0)} MB, too big to query here (the limit is ${MAX_TABLE_BYTES / 1e6} MB).`,
-        what_to_do: "Download the partition CSV or the full Parquet file and filter it locally, or pick a smaller partition.",
-        partition_csv: publicUrl(ctx, site, `${path}.csv`),
-        downloads,
-        cite: cite(site, d, res.headers.get("x-data-version")),
-      }),
-    );
-  }
   const version = res.headers.get("x-data-version");
-  const file = (await res.json()) as { meta: { units?: Record<string, string> }; rows: Record<string, unknown>[] };
-  let rows = file.rows.filter((r) => filters.every((f) => matches(r[f.column], f.op, f.value)));
-  if (args.sort) {
-    const { column, descending } = args.sort;
-    rows = [...rows].sort((a, b) => {
-      const c = compare(a[column], b[column]);
-      return descending && a[column] != null && b[column] != null ? -c : c;
-    });
-  }
+  const bytes = Number(res.headers.get("content-length") ?? 0);
   const offset = args.offset ?? 0;
   const limit = args.limit ?? 50;
-  const page = rows.slice(offset, offset + limit).map((r) => (args.columns ? Object.fromEntries(args.columns.map((c) => [c, r[c] ?? null])) : r));
-  const units = Object.fromEntries(Object.entries(file.meta.units ?? {}).filter(([c]) => !args.columns || args.columns.includes(c)));
+  const columns = args.columns ?? names;
+  const units = Object.fromEntries(d.schema.filter((c) => c.unit && columns.includes(c.name)).map((c) => [c.name, c.unit!]));
+
+  let rows: Record<string, unknown>[];
+  let matched: number;
+  let readFrom: Record<string, unknown> = {};
+  if (bytes <= MAX_TABLE_BYTES) {
+    const got = await apiGet(ctx, site, `${path}.json`);
+    if (!got.ok) return fail(`${d.id}: HTTP ${got.status}`);
+    const file = (await got.json()) as { rows: Record<string, unknown>[] };
+    let all = file.rows.filter((r) => filters.every((f) => matches(r[f.column], f.op, f.value)));
+    if (args.sort) {
+      const { column, descending } = args.sort;
+      const cmp = sortOrder(descending);
+      all = [...all].sort((a, b) => cmp(a[column], b[column]));
+    }
+    matched = all.length;
+    rows = all.slice(offset, offset + limit).map((r) => Object.fromEntries(columns.map((c) => [c, r[c] ?? null])));
+  } else {
+    const big = await fromParquet(ctx, site, d, version, partition, { filters, sort: args.sort, columns, offset, limit });
+    if ("error" in big) {
+      const meta = await apiJson<Meta>(ctx, site, `/v1/${ref(d, args.version)}`);
+      const downloads = meta.ok ? meta.body.downloads.map((x) => ({ name: x.name, bytes: x.bytes, url: publicUrl(ctx, site, x.url) })) : [];
+      return fail(
+        JSON.stringify({
+          error: `Partition ${partition} of ${d.id} is ${(bytes / 1e6).toFixed(0)} MB; ${big.error}`,
+          what_to_do: "Download the partition CSV or the full Parquet file and filter it locally.",
+          partition_csv: publicUrl(ctx, site, `${path}.csv`),
+          downloads,
+          cite: cite(site, d, version),
+        }),
+      );
+    }
+    ({ rows, matched } = big);
+    readFrom = { read_from: `the Parquet download (the partition is ${(bytes / 1e6).toFixed(0)} MB)` };
+  }
+
   const build = (shown: Record<string, unknown>[]) => ({
     dataset: d.id,
     partition,
-    matched: rows.length,
+    matched,
     offset,
     returned: shown.length,
-    ...(offset + shown.length < rows.length ? { more: `Pass offset ${offset + shown.length} for the next rows.` } : {}),
-    ...(shown.length < page.length ? { truncated: `Only ${shown.length} of the ${page.length} requested rows fit; ask for fewer columns or rows.` } : {}),
+    ...(offset + shown.length < matched ? { more: `Pass offset ${offset + shown.length} for the next rows.` } : {}),
+    ...(shown.length < rows.length ? { truncated: `Only ${shown.length} of the ${rows.length} requested rows fit; ask for fewer columns or rows.` } : {}),
     units,
     ...care(d),
     rows: shown,
+    ...readFrom,
     partition_csv: publicUrl(ctx, site, `${path}.csv`),
     cite: cite(site, d, version),
   });
-  return ok(fitRows(page, build).body);
+  return ok(fitRows(rows, build).body);
+}
+
+/** A partition too big to read whole, answered from the same version's Parquet download by range requests. */
+async function fromParquet(
+  ctx: Ctx,
+  site: Site,
+  d: Dataset,
+  version: string | null,
+  partition: string,
+  q: { filters: { column: string; op: Op; value: Value | Value[] }[]; sort?: { column: string; descending?: boolean }; columns: string[]; offset: number; limit: number },
+): Promise<{ rows: Record<string, unknown>[]; matched: number } | { error: string }> {
+  const path = `/v1/${version ? `${d.id}@${version}` : d.id}/download/${d.id}.parquet`;
+  const head = await apiGet(ctx, site, path, { method: "HEAD" });
+  const byteLength = Number(head.headers.get("content-length") ?? 0);
+  if (!head.ok || !byteLength) return { error: "too big to read whole, and this version has no Parquet file to read it from." };
+  const file = {
+    byteLength,
+    async slice(start: number, end?: number): Promise<ArrayBuffer> {
+      const last = (end ?? byteLength) - 1;
+      const res = await apiGet(ctx, site, path, { headers: { range: `bytes=${start}-${last}` } });
+      if (res.status !== 206) throw new Error(`range read of ${d.id}.parquet answered ${res.status}`);
+      return res.arrayBuffer();
+    },
+  };
+  try {
+    const metadata = await metadataFor(file, head.headers.get("etag") ?? `${site.id}${path}`);
+    const answer = await queryParquet(file, metadata, {
+      partitionColumn: d.partition ?? null,
+      partition,
+      key: d.key ?? [],
+      ...q,
+      maxScanRows: MAX_SCAN_ROWS,
+    });
+    if (answer.tooBig) {
+      return { error: `answering it means scanning ${answer.tooBig.scanRows.toLocaleString("en-US")} rows of the Parquet file, more than the ${MAX_SCAN_ROWS.toLocaleString("en-US")} allowed here.` };
+    }
+    return answer;
+  } catch (e) {
+    console.error("parquet", d.id, partition, e);
+    return { error: "too big to read whole, and reading it from the Parquet file failed." };
+  }
 }
 
 // ---- get_download_link ----------------------------------------------------------------------------------------
