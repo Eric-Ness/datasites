@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The API's generated runtime types and Env; env.d.ts adds this Worker's own bindings to Env.
+    "types": ["../api/worker-configuration.d.ts"]
+  },
+  "include": ["src", "test", "env.d.ts", "../api/src/secrets.d.ts"]
+}

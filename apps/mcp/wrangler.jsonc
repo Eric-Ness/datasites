@@ -1,0 +1,55 @@
+// The MCP server: one stateless Worker at mcp.visualizedata.dev/mcp for every site (docs/MCP.md).
+// It reads the same R2 bucket and API-key KV namespace as the API, and runs the API's own handlers in-process,
+// so data access, versions and quarantine rules are the API's. Tool calls are limited and metered here, once each.
+//
+// Limits (Workers rate-limit bindings, 60-second windows):
+//   MCP_ANON    keyless, per IP address                                    120
+//   MCP_SHARED  keyless from Anthropic's connector ranges, all together    300
+//   RL_FREE / RL_PRO  keyed, per account: the API's own namespaces, so a key's API and MCP calls share its limit.
+// Keyed tool calls are counted in the API's UsageCounter Durable Object (script_name), next to its API requests.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "datasites-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
+  "routes": [{ "pattern": "mcp.visualizedata.dev", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "datasites-data" }],
+  "kv_namespaces": [{ "binding": "KEYS", "id": "23b85cb95ebf49aaac94c4238d85e67e" }], // datasites-api-keys
+  "ratelimits": [
+    { "name": "MCP_ANON", "namespace_id": "1007", "simple": { "limit": 120, "period": 60 } },
+    { "name": "MCP_SHARED", "namespace_id": "1008", "simple": { "limit": 300, "period": 60 } },
+    { "name": "RL_FREE", "namespace_id": "1003", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RL_PRO", "namespace_id": "1004", "simple": { "limit": 6000, "period": 60 } }
+  ],
+  "analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "datasites_mcp_usage" }],
+  "durable_objects": {
+    "bindings": [{ "name": "USAGE_COUNTER", "class_name": "UsageCounter", "script_name": "datasites-api" }]
+  },
+  "vars": { "ENV": "production" },
+  "env": {
+    "staging": {
+      "name": "datasites-mcp-staging",
+      "workers_dev": true,
+      "routes": [],
+      "r2_buckets": [{ "binding": "DATA", "bucket_name": "datasites-data-staging" }],
+      // Like the staging API: no KEYS namespace, so every caller is keyless.
+      "kv_namespaces": [],
+      "ratelimits": [
+        { "name": "MCP_ANON", "namespace_id": "1009", "simple": { "limit": 120, "period": 60 } },
+        { "name": "MCP_SHARED", "namespace_id": "1010", "simple": { "limit": 300, "period": 60 } },
+        { "name": "RL_FREE", "namespace_id": "1005", "simple": { "limit": 1200, "period": 60 } },
+        { "name": "RL_PRO", "namespace_id": "1006", "simple": { "limit": 6000, "period": 60 } }
+      ],
+      "analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "datasites_mcp_usage_staging" }],
+      "durable_objects": {
+        "bindings": [{ "name": "USAGE_COUNTER", "class_name": "UsageCounter", "script_name": "datasites-api-staging" }]
+      },
+      // Data links point at the staging API, found from this Worker's own workers.dev hostname (src/api.ts).
+      "vars": { "ENV": "staging" }
+    }
+  }
+}

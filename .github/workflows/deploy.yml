@@ -1,7 +1,8 @@
 name: deploy
 
-# Deploys the API Worker, the votingdata.net redirect and the website of every launched site when main changes. Stays off until the
-# repository variable DEPLOY_ENABLED is "true" and the Cloudflare secrets exist (see docs/SETUP.md).
+# Deploys the API Worker, the MCP server (mcp.visualizedata.dev/mcp), the votingdata.net redirect and the website of
+# every launched site when main changes. Stays off until the repository variable DEPLOY_ENABLED is "true" and the
+# Cloudflare secrets exist (see docs/SETUP.md).
 #
 # To launch another site, once its zone is Active in Cloudflare: add its id to WEB_SITES below and its
 # api.<domain> route to apps/api/wrangler.jsonc, in the same change.
@@ -45,6 +46,10 @@ jobs:
       - name: Deploy API Worker
         run: pnpm --filter @datasites/api exec wrangler deploy
 
+      # After the API: the MCP Worker counts keyed tool calls in the API Worker's UsageCounter Durable Object.
+      - name: Deploy MCP Worker
+        run: pnpm --filter @datasites/mcp exec wrangler deploy
+
       - name: Deploy votingdata.net redirect
         run: pnpm --filter @datasites/redirect exec wrangler deploy
 
@@ -70,6 +75,10 @@ jobs:
             test "$www" = "https://$domain/datasets/?x=1" || { echo "www.$domain redirects to '$www'"; exit 1; }
             echo "ok: https://$domain and https://api.$domain" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-smoke","version":"1"}}}'
+          fetch -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d "$init" \
+            "https://mcp.visualizedata.dev/mcp" | grep -q '"name":"datasites"'
+          echo "ok: https://mcp.visualizedata.dev/mcp" | tee -a "$GITHUB_STEP_SUMMARY"
           location=$(curl -sS --retry 12 --retry-delay 15 --retry-all-errors -o /dev/null -w '%{redirect_url}' "https://votingdata.net/some/path?x=1")
           test "$location" = "https://electiondata.dev/some/path?x=1" || { echo "votingdata.net redirects to '$location'"; exit 1; }
           echo "ok: votingdata.net redirects to electiondata.dev" | tee -a "$GITHUB_STEP_SUMMARY"

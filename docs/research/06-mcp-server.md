@@ -155,9 +155,10 @@ Prices from Cloudflare's pages on the day [V]:
 
 ## Phases
 
-1. **Caveats in the metadata.** Move each "Read with care" block from YAML comments into a `notes:` list in the contract, carried
+1. **Caveats in the metadata.** Done 5 December 2026 (PR 88). Move each "Read with care" block from YAML comments into a `notes:` list in the contract, carried
    into the registry and `/v1/{dataset}`. It is useful to API users and the sites as well, and `describe_dataset` depends on it.
-2. **MCP server, first version.** `apps/mcp` with `search_datasets`, `describe_dataset`, `get_series` and `get_download_link`, plus
+2. **MCP server, first version.** Done 6 December 2026: live at https://mcp.visualizedata.dev/mcp, documented in
+   [docs/MCP.md](../MCP.md). `apps/mcp` with `search_datasets`, `describe_dataset`, `get_series` and `get_download_link`, plus
    `query_table` for tables whose partitions are under 10 MB. No sign-in plus header keys, metering, limits per vendor range, tests,
    staging and production deploys, and a check in `scripts/verify/`. Try it in Claude (web and Code) and VS Code.
 3. **Large tables.** The Parquet range-read trial on EJScreen California, then either Parquet or query shards for every table over
@@ -169,8 +170,9 @@ Phases 1 and 2 are a few days each; 3 depends on the trial. Each ends with its o
 
 ## Decisions for you
 
-1. **The hostname.** For example `mcp.visualizedata.dev` (the collection's own site) or `mcp.datasites.dev` (would need a new domain).
-2. **Keyless access at launch,** and the limit for keyless callers sharing Claude's or ChatGPT's addresses.
+1. **The hostname.** Decided 6 December 2026: `mcp.visualizedata.dev`.
+2. **Keyless access at launch,** and the limit for keyless callers sharing Claude's or ChatGPT's addresses. Decided 6 December 2026:
+   keyless, with 300 tool calls a minute shared by Claude's connector ranges (and 120 a minute per address for everyone else).
 3. **How people sign in to get a key:** GitHub (no email needed), email links (needs outbound mail), or both.
 4. **Whether ChatGPT is worth OAuth,** given that its custom servers are limited to paid business plans.
 5. **Directory listings:** whether to submit the server to the MCP registry and the Claude and ChatGPT directories once it is stable.
