@@ -108,14 +108,23 @@ function counter(env: Env, account: string): DurableObjectStub | null {
 
 /** Adds one request to the account's count for `day`. No-op without the binding. */
 export async function countRequest(env: Env, account: string, day: string): Promise<void> {
-  const stub = counter(env, account);
-  if (!stub) return;
+  await bumpDay(env, account, day);
+}
+
+/**
+ * Adds one to a named counter's count for `day` and returns the new count, or null without the binding. Names
+ * outside ACCOUNT_PATTERN (such as "~signup-mail") can never be an account's, so they never reach billing.
+ */
+export async function bumpDay(env: Env, name: string, day: string): Promise<number | null> {
+  const stub = counter(env, name);
+  if (!stub) return null;
   const res = await stub.fetch("https://usage-counter/increment", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ day, n: 1 }),
   });
   if (!res.ok) throw new Error(`UsageCounter increment failed: ${res.status}`);
+  return ((await res.json()) as { count: number }).count;
 }
 
 export async function dayUsage(env: Env, account: string, day: string): Promise<DayUsage | null> {

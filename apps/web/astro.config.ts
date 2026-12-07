@@ -10,6 +10,7 @@ import type { AstroIntegration } from "astro";
 import { datasets as registryDatasets, sites as registrySites, type Dataset, type Site } from "@datasites/registry";
 import { EXTRA_PAGES, INDICATOR_ROUTES, indicatorPages } from "./src/lib/routes";
 import { headersFile, inlineScriptHashes, MAX_INLINE_SCRIPTS, securityTxt } from "./src/lib/security-headers";
+import { TURNSTILE_PAGES } from "./src/lib/keys";
 import { apiBaseFor } from "./src/lib/urls";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -66,7 +67,8 @@ function securityHeaders(api: string, domain: string): AstroIntegration {
         if (hashes.length > MAX_INLINE_SCRIPTS) {
           throw new Error(`${hashes.length} different inline scripts (limit ${MAX_INLINE_SCRIPTS}): a per-page value is in a script; move it to a data attribute`);
         }
-        writeFileSync(join(root, "_headers"), headersFile(hashes, api));
+        const turnstile = (EXTRA_PAGES[siteId] ?? []).some((p) => TURNSTILE_PAGES.includes(p.path)) ? TURNSTILE_PAGES : [];
+        writeFileSync(join(root, "_headers"), headersFile(hashes, api, turnstile));
         mkdirSync(join(root, ".well-known"), { recursive: true });
         writeFileSync(join(root, ".well-known", "security.txt"), securityTxt(domain, new Date()));
         console.log(`[web] _headers: ${hashes.length} inline script hashes from ${pages.length} pages`);

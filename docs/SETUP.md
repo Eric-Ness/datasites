@@ -211,6 +211,46 @@ Every dataset works without these except the ones named. Until a dataset's crede
      ```
    - Without these, billing stays inert.
 
+**Self-serve keys (visualizedata.dev/keys/, apps/api/src/signup.ts).** Until its secrets are set, each way in answers
+503 and the page says it isn't switched on. Plan: docs/research/07-self-serve-keys.md.
+
+1. **Resend:** the domain `notify.visualizedata.dev` is verified (2026-12-07). Create an API key with sending access to that
+   domain only, then:
+   ```powershell
+   pnpm --filter @datasites/api exec wrangler secret put RESEND_API_KEY
+   ```
+2. **Turnstile:** in the Cloudflare dashboard, add a widget (Managed) for the hostname `visualizedata.dev`. Its site key is
+   public: set it as a repository variable so the deploy builds the page with it, and put the secret on the API:
+   ```powershell
+   gh variable set TURNSTILE_SITE_KEY --body "<site key>"
+   ```
+   ```powershell
+   pnpm --filter @datasites/api exec wrangler secret put TURNSTILE_SECRET
+   ```
+3. **GitHub:** under Settings, Developer settings, OAuth Apps, create an app with homepage `https://visualizedata.dev` and
+   callback `https://api.visualizedata.dev/keys/github/callback`. Generate a client secret, then:
+   ```powershell
+   pnpm --filter @datasites/api exec wrangler secret put GITHUB_CLIENT_ID
+   ```
+   ```powershell
+   pnpm --filter @datasites/api exec wrangler secret put GITHUB_CLIENT_SECRET
+   ```
+4. **The pepper** turns addresses into account ids. Generate it, keep a copy in a user environment variable for
+   `keys.mjs account-for`, and pipe it to wrangler; it is never shown:
+   ```powershell
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $p = [Convert]::ToBase64String($b); [Environment]::SetEnvironmentVariable("DATASITES_EMAIL_PEPPER", $p, "User"); $p | pnpm --filter @datasites/api exec wrangler secret put EMAIL_PEPPER; Remove-Variable p, b
+   ```
+   Never change it afterwards: every email account would lose its key's link to its address.
+5. **Staging** (optional, to try it first): create the staging KV namespace (step 1 of the API keys list above), a second
+   GitHub OAuth App whose callback is `https://datasites-api-staging.<account>.workers.dev/keys/github/callback`, and the same
+   secrets with `--env staging`. Staging's `TURNSTILE_SECRET` should be Cloudflare's always-pass test secret
+   `1x0000000000000000000000000000000AA`, so `scripts/verify/keys-signup.mjs --staging <url>` can run.
+6. **Support:** to find an address's account and key, load the pepper and ask keys.mjs:
+   ```powershell
+   $env:EMAIL_PEPPER = [Environment]::GetEnvironmentVariable("DATASITES_EMAIL_PEPPER", "User"); node apps/api/scripts/keys.mjs account-for --email someone@example.org --remote
+   ```
+   Suspend with `node apps/api/scripts/keys.mjs set-plan <account> free --status suspended --remote`.
+
 **Notices the sources ask for.** Send these yourself; nothing here sends email:
 
 - **AirNow** (airdata's preliminary data): their Data Exchange Guidelines ask users to return a signed form to dmc@airnowtech.org, keep contact details current, and tell them about derived products.
@@ -228,4 +268,6 @@ Every dataset works without these except the ones named. Until a dataset's crede
 | tickharbor ping URLs (`HC_INGEST_*`, `HEALTHCHECK_URL`) | GitHub environment `production`, `wrangler secret put` on `datasites-api` | ingest workflows, freshness cron |
 | `CENSUS_API_KEY`, `SPACETRACK_USERNAME`, `SPACETRACK_PASSWORD`, `USGS_WATERDATA_API_KEY` | GitHub environment `production` | economicdata, satellitedata and waterdata pipelines |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | `wrangler secret put` on `datasites-api` | billing webhook and nightly meter report |
+| `RESEND_API_KEY`, `TURNSTILE_SECRET`, `EMAIL_PEPPER`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `wrangler secret put` on `datasites-api` (a copy of the pepper in the user variable `DATASITES_EMAIL_PEPPER`) | self-serve keys |
+| `TURNSTILE_SITE_KEY` (public) | GitHub repository variable | the keys page, built by the deploy workflow |
 | Local development | `apps/*/.dev.vars` (gitignored; copy from `.dev.vars.example`) | `wrangler dev` |

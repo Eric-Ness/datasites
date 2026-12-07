@@ -4,7 +4,7 @@
 // For each registry site: the required pages and one page per registry dataset exist; every internal
 // href and src resolves to a built file (and #fragments to an id); every page has <html lang>, a
 // <title>, a meta description, one <h1> and a canonical URL on the site's domain; dataset pages carry
-// schema.org Dataset JSON-LD; sitemap.xml lists every page; no external scripts, stylesheets or fonts;
+// schema.org Dataset JSON-LD; sitemap.xml lists every page; no external scripts (but Turnstile on visualizedata's keys page), stylesheets or fonts;
 // and apps/web/wrangler/<id>.jsonc is an assets-only Worker on the apex domain.
 // Prints "WEB OK ..." only after every assertion passes.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -144,7 +144,9 @@ for (const site of sites) {
 
     for (const s of attributes(page, ["script"])) {
       if (s.attrs.src === undefined) continue;
-      check(!/^(https?:)?\/\//i.test(s.attrs.src), `${where}: external script ${s.attrs.src}`);
+      // The one exception: Cloudflare Turnstile on visualizedata.dev's keys page, whose _headers entry allows it.
+      const turnstile = site.id === "visualizedata" && file.replace(/\\/g, "/") === "keys/index.html" && s.attrs.src === "https://challenges.cloudflare.com/turnstile/v0/api.js";
+      check(turnstile || !/^(https?:)?\/\//i.test(s.attrs.src), `${where}: external script ${s.attrs.src}`);
     }
     for (const l of links) {
       const rel = (l.attrs.rel ?? "").toLowerCase();

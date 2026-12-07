@@ -54,6 +54,10 @@ jobs:
         run: pnpm --filter @datasites/redirect exec wrangler deploy
 
       - name: Build and deploy websites
+        env:
+          # The keys page's Turnstile site key (public). Unset, the page uses Cloudflare's test key, which the
+          # production secret rejects, so set the repository variable TURNSTILE_SITE_KEY before launching sign-ups.
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: |
           for site in $WEB_SITES; do
             SITE=$site pnpm --filter @datasites/web run build

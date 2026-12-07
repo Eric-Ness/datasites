@@ -93,6 +93,7 @@ Only tool calls count. `initialize` and `tools/list` are free.
 | Pro key | 6,000 a minute per account |
 
 - **Keys:** the API's own keys (`dk_live_` plus 32 characters), sent as `X-API-Key` or `Authorization: Bearer`.
+  Anyone can get a free one at https://visualizedata.dev/keys/ with an email address or a GitHub account.
   A key's tool calls are counted in the same daily usage counter as its API requests, one count per successful call.
 - **Shared limits:** keyed limits use the API's rate-limit namespaces, so a key's API and MCP calls are meant to share
   one budget. Whether Cloudflare shares a namespace's counts across two Workers is not confirmed.

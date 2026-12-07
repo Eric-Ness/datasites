@@ -4,6 +4,7 @@ import { catalog, datasetMeta, download, index, locations, seriesFile, topFile, 
 import { problem, SECURITY_HEADERS, shortCache, json } from "./http";
 import { authenticate, cors, meter, rateLimit, resolveSite, type AppEnv } from "./middleware";
 import { openapi } from "./openapi";
+import { emailSignup, githubCallback, githubStart, preflight, status as keysStatus } from "./signup";
 import { runFreshnessCheck, siteStatus } from "./status";
 
 // The main module may export only handlers and Durable Object classes (workerd rejects anything else).
@@ -13,6 +14,14 @@ export const app = new Hono<AppEnv>();
 
 // Stripe calls this directly: signature-verified, so it skips authentication, rate limits and metering.
 app.post("/billing/webhook", (c) => webhook(c));
+
+// Self-serve keys (signup.ts): they answer with their own headers and limits, so they skip the API's middleware.
+app.get("/keys", (c) => keysStatus(c));
+app.options("/keys", () => preflight());
+app.post("/keys/email", (c) => emailSignup(c));
+app.options("/keys/email", () => preflight());
+app.get("/keys/github", (c) => githubStart(c));
+app.get("/keys/github/callback", (c) => githubCallback(c));
 
 // Where to report a security problem (RFC 9116), for api.<domain>. Ahead of the middleware: it isn't API usage.
 app.get("/.well-known/security.txt", (c) => {

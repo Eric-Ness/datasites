@@ -1,0 +1,147 @@
+---
+// visualizedata.dev/keys/: free API keys for every site's API and the MCP server (apps/api/src/signup.ts).
+// Injected by astro.config.ts only for the sites listed in EXTRA_PAGES. Its _headers entry lets Turnstile's script and
+// frame load on this page alone (src/lib/security-headers.ts).
+import Base from "../layouts/Base.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import { apiBase } from "../lib/site";
+import { ANONYMOUS_RATE_LIMIT, FREE_RATE_LIMIT, KEY_EMAILS_PER_DAY, MCP_URL } from "../lib/api-facts";
+import { TURNSTILE_SCRIPT, turnstileSiteKey } from "../lib/keys";
+
+const siteKey = turnstileSiteKey(import.meta.env.PUBLIC_TURNSTILE_SITE_KEY);
+const usage = [
+  `curl -H "Authorization: Bearer $DATASITES_KEY" https://api.climatedata.dev/v1/catalog`,
+  "",
+  "# or",
+  `curl -H "X-API-Key: $DATASITES_KEY" https://api.waterdata.dev/v1/catalog`,
+].join("\n");
+const problems: [string, string][] = [
+  ["unavailable", "Sign-up with that method isn't switched on yet, or a service it depends on didn't answer. Try again later or use the other method."],
+  ["bad-request", "The form didn't arrive as expected. Reload the page and try again."],
+  ["bad-email", "The address isn't one email address. Enter just one, such as you@example.org."],
+  ["bad-check", "The bot check didn't finish or expired. Reload the page and try again."],
+  ["rate-limited", "Too many sign-ups came from your network in the last minute. Wait a minute."],
+  ["address-limit", `One address gets at most ${KEY_EMAILS_PER_DAY} keys a day. Use the last one you received, wait until tomorrow (UTC), or sign in with GitHub.`],
+  ["daily-limit", "Email sign-ups have reached today's limit. Try tomorrow (UTC) or sign in with GitHub."],
+  ["send-failed", "The email couldn't be sent. Try again shortly."],
+  ["suspended", "The account was suspended for abuse. Write to hello@visualizedata.dev if you think that's a mistake."],
+];
+---
+
+<Base title="API keys" description="Get a free key for the APIs of every site in the open data collection and for its MCP server.">
+  <header class="hero">
+    <p class="eyebrow">API keys</p>
+    <h1>Get a free API key</h1>
+    <p class="lede" style="max-width:none">
+      Every API in the collection works without a key, at {ANONYMOUS_RATE_LIMIT.requests} requests a minute per IP address.
+      A free key raises that to {FREE_RATE_LIMIT.requests} a minute, on the API of every site and on the MCP server. Get one
+      with your email address or your GitHub account.
+    </p>
+  </header>
+
+  <div class="prose" style="max-width:none" data-keys-root data-api-base={apiBase}>
+    <section class="section" id="email" aria-labelledby="email-h">
+      <h2 id="email-h">With your email address</h2>
+      <p>
+        We email the key to you, so it reaches only the owner of the address. Asking again with the same address sends a new
+        key and turns off the old one, which is also how to replace a lost key.
+      </p>
+      <form class="key-form" data-email-form>
+        <label for="key-email">Email address</label>
+        <div class="key-row">
+          <input id="key-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.org" />
+          <button class="btn" type="submit">Email me a key</button>
+        </div>
+        <div class="cf-turnstile" data-sitekey={siteKey} data-size="flexible"></div>
+        <div data-email-result aria-live="polite"></div>
+      </form>
+      <p class="muted" data-email-off hidden>Email sign-up isn't switched on yet. Sign in with GitHub instead, or check back soon.</p>
+    </section>
+
+    <section class="section" id="github" aria-labelledby="github-h">
+      <h2 id="github-h">With GitHub</h2>
+      <p>
+        Sign in and the key is shown once on the next page. We ask GitHub for no permissions and keep only your numeric user
+        id. Signing in again gives you a new key and turns off the old one.
+      </p>
+      <p><a class="btn" href={`${apiBase}/keys/github`} data-github-link>Sign in with GitHub</a></p>
+      <p class="muted" data-github-off hidden>GitHub sign-in isn't switched on yet.</p>
+    </section>
+
+    <section class="section" id="using" aria-labelledby="using-h">
+      <h2 id="using-h">Using your key</h2>
+      <p>
+        Send it in an <code>Authorization: Bearer</code> header or an <code>X-API-Key</code> header. The same key works on
+        every site's API. Responses carry <code>X-Plan: free</code> when the key is accepted. A new key can take a minute
+        to start working.
+      </p>
+      <CodeBlock code={usage} label="Sending a key" id="keys-usage" />
+      <p>
+        For an AI assistant, add the MCP server <code>{MCP_URL}</code> as a custom connector, with the key in an
+        <code>Authorization: Bearer</code> header if your assistant lets you set one. Without a key it works too, at the
+        shared limit.
+      </p>
+      <p>
+        Keep the key private: it is tied to you, and a key that's abused gets turned off. If it leaks, get a new one, and the
+        old one stops working within five minutes.
+      </p>
+    </section>
+
+    <section class="section" id="privacy" aria-labelledby="privacy-h">
+      <h2 id="privacy-h">What we keep</h2>
+      <p>
+        No email address is stored. We keep a keyed hash of it, which lets us replace or suspend that address's key but
+        doesn't reveal the address. Resend, which delivers the email, sees the address and keeps its own delivery logs. For
+        GitHub, we keep your numeric user id and nothing else. See <a href="/privacy/#keys">privacy</a>.
+      </p>
+    </section>
+
+    <section class="section" id="problems" aria-labelledby="problems-h">
+      <h2 id="problems-h">If something goes wrong</h2>
+      <dl class="key-problems">
+        {
+          problems.map(([slug, text]) => (
+            <>
+              <dt id={slug}>
+                <code>{slug}</code>
+              </dt>
+              <dd>{text}</dd>
+            </>
+          ))
+        }
+      </dl>
+    </section>
+  </div>
+</Base>
+
+<script is:inline src={TURNSTILE_SCRIPT} async defer></script>
+<script>
+  import "../client/keys-page";
+</script>
+
+<style>
+  .key-form {
+    display: grid;
+    gap: 10px;
+    margin: 18px 0;
+  }
+  .key-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .key-row input {
+    flex: 1 1 280px;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid var(--axis);
+    border-radius: 3px;
+    font: inherit;
+  }
+  .key-problems dt {
+    margin-top: 12px;
+  }
+  .key-problems dd {
+    margin: 2px 0 0;
+  }
+</style>

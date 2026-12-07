@@ -6,6 +6,16 @@ import { parseDuration } from "./format";
 /** apps/api/wrangler.jsonc, ratelimits RL_ANON (production). */
 export const ANONYMOUS_RATE_LIMIT = { requests: 120, periodSeconds: 60 };
 
+/** apps/api/wrangler.jsonc, ratelimits RL_FREE (production): the limit of a free key. */
+export const FREE_RATE_LIMIT = { requests: 600, periodSeconds: 60 };
+
+/** apps/api/src/signup.ts: where keys are given out, and how many emails one address gets a day. */
+export const KEYS_PAGE = "https://visualizedata.dev/keys/";
+export const KEY_EMAILS_PER_DAY = 3;
+
+/** apps/mcp: the MCP server every key also works on. */
+export const MCP_URL = "https://mcp.visualizedata.dev/mcp";
+
 /** apps/api/src/middleware.ts: the Retry-After a 429 carries. */
 export const RETRY_AFTER_SECONDS = 60;
 
