@@ -7,12 +7,15 @@
 //   node scripts/keys.mjs show <key|hash|->
 //   node scripts/keys.mjs list [--account <id>]
 //   node scripts/keys.mjs set-plan <account> <free|pro> [--status active|suspended]
+//   node scripts/keys.mjs account-for --email <address>   the email account behind an address, and its current key;
+//                                                         needs EMAIL_PEPPER in the environment (the Worker's secret)
+//   node scripts/keys.mjs account-for --github <user id>
 //
 // Target: --local (default, wrangler's local state under apps/api/.wrangler) or --remote; --env staging for
 // the staging namespace. --json prints machine-readable output. Pass "-" instead of a key to read it from
 // stdin, so the key stays out of shell history and the process list.
 import { spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -79,6 +82,13 @@ function kvPut(name, value, metadata) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** A plain-text value (key:<account> holds a bare hash), or null. */
+function kvGetText(name) {
+  const out = wrangler(["kv", "key", "get", name, "--text", ...kvArgs], { allowFailure: true });
+  const text = out.stdout.trim();
+  return out.status === 0 && HASH_PATTERN.test(text) ? text : null;
 }
 
 function kvGet(name) {
@@ -217,9 +227,33 @@ function setPlan() {
   print(`Account ${account}: plan ${plan}, ${status}. Cached lookups pick it up within 5 minutes.`, record);
 }
 
-const commands = { issue, revoke, delete: remove, show, list, "set-plan": setPlan };
+/** The same derivation as apps/api/src/signup.ts: em-<first 32 hex of HMAC-SHA256(pepper, trimmed lowercase address)>. */
+function accountFor() {
+  let account;
+  if (flags.email) {
+    const pepper = process.env.EMAIL_PEPPER;
+    if (!pepper) die("set EMAIL_PEPPER in the environment to the Worker's secret");
+    const address = String(flags.email).trim().toLowerCase();
+    account = `em-${createHmac("sha256", pepper.trim()).update(address, "utf8").digest("hex").slice(0, 32)}`;
+  } else if (flags.github) {
+    if (!/^[1-9]\d*$/.test(String(flags.github))) die("--github takes the numeric GitHub user id");
+    account = `gh-${flags.github}`;
+  } else die("usage: account-for --email <address> | --github <user id>");
+  const current = kvGetText(`key:${account}`);
+  const record = current ? kvGet(current) : null;
+  const acct = kvGet(`acct:${account}`);
+  const data = { account, current_key: current, key_status: record?.status ?? null, plan: acct?.plan ?? record?.plan ?? null, suspended: acct?.status === "suspended" };
+  print(
+    current
+      ? `${account}: current key ${current} (${data.key_status}), plan ${data.plan}${data.suspended ? ", SUSPENDED" : ""}`
+      : `${account}: no self-serve key yet`,
+    data,
+  );
+}
+
+const commands = { issue, revoke, delete: remove, show, list, "set-plan": setPlan, "account-for": accountFor };
 if (!commands[command]) {
-  console.error("usage: node scripts/keys.mjs <issue|revoke|delete|show|list|set-plan> [...] [--local|--remote] [--env staging] [--json]");
+  console.error("usage: node scripts/keys.mjs <issue|revoke|delete|show|list|set-plan|account-for> [...] [--local|--remote] [--env staging] [--json]");
   process.exit(2);
 }
 commands[command]();

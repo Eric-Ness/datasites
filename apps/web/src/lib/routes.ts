@@ -11,7 +11,10 @@ export interface PageInfo {
 
 /** Pages only some sites have, by site id. Each one is an entry point in src/routes/. */
 export const EXTRA_PAGES: Record<string, { path: string; title: string; entrypoint: string }[]> = {
-  visualizedata: [{ path: "/gallery/", title: "Gallery", entrypoint: "./src/routes/gallery.astro" }],
+  visualizedata: [
+    { path: "/gallery/", title: "Gallery", entrypoint: "./src/routes/gallery.astro" },
+    { path: "/keys/", title: "API keys", entrypoint: "./src/routes/keys.astro" },
+  ],
 };
 
 /** The pages every site has, in sitemap order (404 is served for missing paths and is not listed). */

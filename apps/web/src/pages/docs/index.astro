@@ -9,6 +9,8 @@ import { problemExample, seriesShape, tableShape } from "../../lib/docs";
 import {
   ANONYMOUS_RATE_LIMIT,
   CORS,
+  FREE_RATE_LIMIT,
+  KEYS_PAGE,
   PINNED_CACHE,
   RETRY_AFTER_SECONDS,
   STALE_DIRECTIVES,
@@ -62,7 +64,7 @@ const etagExample = [
     <p class="eyebrow">Docs</p>
     <h1>Using the {site.name} API</h1>
     <p class="lede">
-      Every dataset is a set of static files behind one base URL. There is nothing to install and no key to request.
+      Every dataset is a set of static files behind one base URL. There is nothing to install, and a key is optional.
     </p>
   </header>
 
@@ -205,9 +207,11 @@ const etagExample = [
           <a href="/docs/errors/#rate-limited">rate-limited</a> problem and <code>Retry-After: {RETRY_AFTER_SECONDS}</code>.
         </p>
         <p>
-          API keys are coming, with higher limits. Until then everyone is anonymous. For large pulls, download the bulk
-          CSV or Parquet file once instead of requesting thousands of small files, and use ETags so unchanged files cost
-          nothing.
+          A free key raises the limit to {FREE_RATE_LIMIT.requests} requests a minute. <a href={KEYS_PAGE}>Get one</a> with
+          your email address or GitHub account; it works on the API of every site in the collection and on the MCP server.
+          Send it as <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key: &lt;key&gt;</code>. For large
+          pulls, download the bulk CSV or Parquet file once instead of requesting thousands of small files, and use ETags
+          so unchanged files cost nothing.
         </p>
       </section>
 

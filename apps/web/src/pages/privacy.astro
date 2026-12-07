@@ -14,8 +14,9 @@ const apiHost = apiBase.replace(/^https?:\/\//, "");
   <div class="prose">
     <h2>This website</h2>
     <p>
-      The pages are static files. They load no fonts, scripts or images from other companies' servers. Your browser
-      stores nothing for this site.
+      The pages are static files. They load no fonts, scripts or images from other companies' servers, except the
+      <a href="https://visualizedata.dev/keys/">API keys page</a> on visualizedata.dev, which loads Cloudflare Turnstile to
+      tell people from bots. Your browser stores nothing for this site.
     </p>
     <h2>The API</h2>
     <p>
@@ -28,6 +29,16 @@ const apiHost = apiBase.replace(/^https?:\/\//, "");
     <p>
       The website and the API run on Cloudflare, which handles every request to deliver it. See
       <a href="https://www.cloudflare.com/privacypolicy/" rel="external">Cloudflare's privacy policy</a>.
+    </p>
+    <h2 id="keys">API keys</h2>
+    <p>
+      Keys are optional. If you get one with your email address, we send the address to Resend, which delivers the email
+      with the key and keeps its own delivery logs (see <a href="https://resend.com/legal/privacy-policy" rel="external">Resend's
+      privacy policy</a>). We don't store the address: we keep only a keyed hash of it, which lets us replace or suspend
+      that address's key without being able to read the address back. We never email you anything else. If you sign in
+      with GitHub, we keep your numeric GitHub user id, ask for no permissions, and revoke the access token as soon as we
+      have read the id; during sign-in the API sets one cookie, for ten minutes, to check the sign-in came from you.
+      Requests made with a key are counted per account, per day.
     </p>
     <h2>Launch emails</h2>
     <p>

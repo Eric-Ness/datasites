@@ -45,6 +45,19 @@ describe("headersFile", () => {
       expect(text).toContain(`\n  ${name}: `);
     }
   });
+
+  it("lets Turnstile load only on the pages that need it, replacing the site-wide CSP there", () => {
+    expect(headersFile([], "https://api.airdata.dev")).not.toContain("challenges.cloudflare.com");
+    const text = headersFile(["'sha256-x'"], "https://api.visualizedata.dev", ["/keys/"]);
+    const block = text.slice(text.indexOf("\n/keys/\n"));
+    expect(block).toContain("\n  ! Content-Security-Policy\n");
+    const csp = /Content-Security-Policy: (.+)/.exec(block)![1]!;
+    expect(csp).toContain("script-src 'self' 'sha256-x' https://static.cloudflareinsights.com https://challenges.cloudflare.com");
+    expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+    expect(csp).toContain("connect-src 'self' https://api.visualizedata.dev");
+    // The site-wide policy (under /*) still has no frame-src.
+    expect(text.slice(0, text.indexOf("\n/keys/\n"))).not.toContain("challenges.cloudflare.com");
+  });
 });
 
 describe("securityTxt", () => {

@@ -7,6 +7,8 @@
 //   KEYS:  the datasites-api-keys KV namespace (created 2026-10-25). Staging has none yet; see env.staging.
 //   USAGE: Analytics Engine datasets are created on first write; nothing to create.
 //   UsageCounter: the Durable Object class is created by the v1 migration on deploy.
+// Self-serve key secrets are optional too; without them /keys/* answers 503 (see src/secrets.d.ts):
+//   RESEND_API_KEY, TURNSTILE_SECRET, EMAIL_PEPPER, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 // Stripe secrets are optional; without them billing stays inert:
 //   pnpm exec wrangler secret put STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET
 {
@@ -39,7 +41,9 @@
   "ratelimits": [
     { "name": "RL_ANON", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
     { "name": "RL_FREE", "namespace_id": "1003", "simple": { "limit": 600, "period": 60 } },
-    { "name": "RL_PRO", "namespace_id": "1004", "simple": { "limit": 6000, "period": 60 } }
+    { "name": "RL_PRO", "namespace_id": "1004", "simple": { "limit": 6000, "period": 60 } },
+    // Self-serve key sign-ups and GitHub callbacks, per IP (signup.ts).
+    { "name": "RL_SIGNUP", "namespace_id": "1011", "simple": { "limit": 5, "period": 60 } }
   ],
   "analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "datasites_api_usage" }],
   "durable_objects": { "bindings": [{ "name": "USAGE_COUNTER", "class_name": "UsageCounter" }] },
@@ -59,7 +63,8 @@
       "ratelimits": [
         { "name": "RL_ANON", "namespace_id": "1002", "simple": { "limit": 600, "period": 60 } },
         { "name": "RL_FREE", "namespace_id": "1005", "simple": { "limit": 1200, "period": 60 } },
-        { "name": "RL_PRO", "namespace_id": "1006", "simple": { "limit": 6000, "period": 60 } }
+        { "name": "RL_PRO", "namespace_id": "1006", "simple": { "limit": 6000, "period": 60 } },
+        { "name": "RL_SIGNUP", "namespace_id": "1012", "simple": { "limit": 5, "period": 60 } }
       ],
       "analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "datasites_api_usage_staging" }],
       "durable_objects": { "bindings": [{ "name": "USAGE_COUNTER", "class_name": "UsageCounter" }] },

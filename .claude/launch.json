@@ -4,27 +4,85 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@datasites/api", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@datasites/api",
+        "dev"
+      ],
       "port": 8787
+    },
+    {
+      "name": "api-keys-test",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@datasites/api",
+        "exec",
+        "wrangler",
+        "dev",
+        "--port",
+        "8787",
+        "--var",
+        "TURNSTILE_SECRET:1x0000000000000000000000000000000AA",
+        "--var",
+        "EMAIL_PEPPER:local-test-pepper",
+        "--var",
+        "RESEND_API_KEY:re_local_not_a_key",
+        "--var",
+        "GITHUB_CLIENT_ID:local-test-client",
+        "--var",
+        "GITHUB_CLIENT_SECRET:local-test-secret"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "web-visualizedata",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@datasites/web",
+        "dev"
+      ],
+      "env": {
+        "SITE": "visualizedata",
+        "PUBLIC_API_BASE": "http://127.0.0.1:8787"
+      },
+      "port": 4321
     },
     {
       "name": "web-electiondata",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@datasites/web", "dev"],
-      "env": { "SITE": "electiondata" },
+      "runtimeArgs": [
+        "--filter",
+        "@datasites/web",
+        "dev"
+      ],
+      "env": {
+        "SITE": "electiondata"
+      },
       "port": 4321
     },
     {
       "name": "web-airdata",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@datasites/web", "dev"],
-      "env": { "SITE": "airdata" },
+      "runtimeArgs": [
+        "--filter",
+        "@datasites/web",
+        "dev"
+      ],
+      "env": {
+        "SITE": "airdata"
+      },
       "port": 4321
     },
     {
       "name": "coming-soon",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@datasites/coming-soon", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@datasites/coming-soon",
+        "dev"
+      ],
       "port": 8788
     }
   ]
