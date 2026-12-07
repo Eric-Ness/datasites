@@ -115,6 +115,7 @@ table where it fails. Series files are small already and need none of this.
 - **Build self-serve keys next, for the API and MCP alike.** A signup page that issues a free key immediately and shows it once.
   Our domains only receive mail (hello@ forwarding) and send none, with DMARC set to reject, so the sign-in should not depend on email: "Sign in with GitHub"
   is the simplest, and it also gives each account a real identity to suspend. Email magic links would need outbound mail set up first.
+  (Decided later: both, with outbound mail through Resend; see decision 3.)
 - **Add OAuth only if ChatGPT matters,** on a separate path such as `/mcp/oauth`, backed by the same accounts: signing in creates
   or finds the account, and the token carries that account. Users never have to copy a key.
 - **Count one per tool call.** The MCP server should read R2 and KV through its own bindings, not by calling the public API, so a
@@ -165,7 +166,8 @@ Prices from Cloudflare's pages on the day [V]:
    query reads 4 of 18 row groups and uses 0.5-1 s of CPU in the Worker. Ten tables have partitions over 10 MB; all are
    answered from Parquet. Table Parquet files are now written partition-first in 50,000-row groups; water-quality-measures,
    whose key-order file scatters a partition over most of it, gets that layout when it is rebuilt (contract version 2).
-4. **Self-serve keys** with GitHub sign-in, for the API and MCP together, then a page on each site saying how to connect an assistant.
+4. **Self-serve keys** with email or GitHub sign-in, for the API and MCP together, then a page on each site saying how to connect an
+   assistant. Planned in [07-self-serve-keys.md](07-self-serve-keys.md).
 5. **OAuth, if wanted for ChatGPT,** and a listing in the public MCP registry and Anthropic's connector directory.
 
 Phases 1 and 2 are a few days each; 3 depends on the trial. Each ends with its own PR.
@@ -175,7 +177,8 @@ Phases 1 and 2 are a few days each; 3 depends on the trial. Each ends with its o
 1. **The hostname.** Decided 6 December 2026: `mcp.visualizedata.dev`.
 2. **Keyless access at launch,** and the limit for keyless callers sharing Claude's or ChatGPT's addresses. Decided 6 December 2026:
    keyless, with 300 tool calls a minute shared by Claude's connector ranges (and 120 a minute per address for everyone else).
-3. **How people sign in to get a key:** GitHub (no email needed), email links (needs outbound mail), or both.
+3. **How people sign in to get a key.** Decided 7 December 2026: both. Email (the key is sent through Resend from
+   visualizedata.dev) for people without GitHub, and GitHub (the key is shown once). See [07-self-serve-keys.md](07-self-serve-keys.md).
 4. **Whether ChatGPT is worth OAuth,** given that its custom servers are limited to paid business plans.
 5. **Directory listings:** whether to submit the server to the MCP registry and the Claude and ChatGPT directories once it is stable.
 
