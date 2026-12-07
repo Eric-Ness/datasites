@@ -10,6 +10,7 @@ import { apiBase, datasets, site, sites } from "../lib/site";
 import { jsonLdScript } from "../lib/jsonld";
 import { VISUALIZEDATA_ORG } from "../lib/visualizedata";
 import { RELATED_SITES } from "../lib/related";
+import { ASSISTANTS_PAGE, KEYS_PAGE } from "../lib/api-facts";
 
 interface Props {
   /** The page's own title; the site name is appended. */
@@ -136,6 +137,8 @@ const apiRoot = apiUrl(apiBase, site.id, "/v1");
             <li><a href="/docs/">Docs</a></li>
             <li><a href="/docs/reference/">API reference</a></li>
             <li><a href="/docs/errors/">Errors</a></li>
+            <li><a href={ASSISTANTS_PAGE}>AI assistants</a></li>
+            <li><a href={site.id === "visualizedata" ? "/keys/" : KEYS_PAGE}>Get an API key</a></li>
             <li><a href="/privacy/">Privacy</a></li>
           </ul>
         </div>

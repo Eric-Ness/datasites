@@ -8,6 +8,7 @@ import { apiUrl, needsSiteParam, paths } from "../../lib/urls";
 import { problemExample, seriesShape, tableShape } from "../../lib/docs";
 import {
   ANONYMOUS_RATE_LIMIT,
+  ASSISTANTS_PAGE,
   CORS,
   FREE_RATE_LIMIT,
   KEYS_PAGE,
@@ -64,7 +65,9 @@ const etagExample = [
     <p class="eyebrow">Docs</p>
     <h1>Using the {site.name} API</h1>
     <p class="lede">
-      Every dataset is a set of static files behind one base URL. There is nothing to install, and a key is optional.
+      Every dataset is a set of static files behind one base URL. There is nothing to install, and a
+      <a href="#rate-limits">key</a> is optional. To ask questions in Claude or another AI assistant instead, see
+      <a href={ASSISTANTS_PAGE}>AI assistants</a>.
     </p>
   </header>
 
@@ -241,6 +244,7 @@ const etagExample = [
       </ul>
       <p class="small" style="margin-top:14px"><a href="/docs/reference/">API reference</a></p>
       <p class="small"><a href="/docs/errors/">Error types</a></p>
+      <p class="small"><a href={ASSISTANTS_PAGE}>AI assistants</a></p>
     </nav>
   </div>
 </Base>

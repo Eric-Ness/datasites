@@ -24,6 +24,7 @@ export const COMMON_PAGES: PageInfo[] = [
   { path: "/docs/", title: "Docs" },
   { path: "/docs/reference/", title: "API reference" },
   { path: "/docs/errors/", title: "Errors" },
+  { path: "/docs/assistants/", title: "AI assistants" },
   { path: "/status/", title: "Status" },
   { path: "/sources/", title: "Sources and licenses" },
   { path: "/privacy/", title: "Privacy" },

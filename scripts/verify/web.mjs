@@ -32,6 +32,7 @@ const REQUIRED = [
   "docs/index.html",
   "docs/reference/index.html",
   "docs/errors/index.html",
+  "docs/assistants/index.html",
   "status/index.html",
   "sources/index.html",
   "privacy/index.html",

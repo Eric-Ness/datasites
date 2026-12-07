@@ -40,6 +40,13 @@ const apiHost = apiBase.replace(/^https?:\/\//, "");
       have read the id; during sign-in the API sets one cookie, for ten minutes, to check the sign-in came from you.
       Requests made with a key are counted per account, per day.
     </p>
+    <h2 id="assistants">AI assistants</h2>
+    <p>
+      The <a href="/docs/assistants/">MCP server</a> records, for each tool call, the tool's name, the plan, the account
+      for calls made with a key, the answer's size, the Cloudflare location and whether it worked. It doesn't record the
+      tool's arguments or its answers, and it never sees your conversation. The assistant you use handles your chats under
+      its own provider's policy.
+    </p>
     <h2>Launch emails</h2>
     <p>
       If you signed up for a launch email before the site opened, we stored your email address, the site you signed up on
