@@ -348,6 +348,7 @@ describe("limits", () => {
     const refused = await call("get_download_link", args, { ip: "160.79.110.3" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/300 tool calls a minute/);
+    expect(refused.text).toContain("https://visualizedata.dev/keys/");
   });
 
   it("limits a different address on its own, 120 a minute", async () => {
@@ -357,6 +358,7 @@ describe("limits", () => {
     for (let i = 0; i < 120; i++) expect((await call("get_download_link", args, { ip: "198.51.100.4" })).isError).toBe(false);
     const refused = await call("get_download_link", args, { ip: "198.51.100.4" });
     expect(refused.text).toMatch(/120 tool calls a minute/);
+    expect(refused.text).toContain("https://visualizedata.dev/keys/");
     expect((await call("get_download_link", args, { ip: "198.51.100.5" })).isError).toBe(false);
   });
 

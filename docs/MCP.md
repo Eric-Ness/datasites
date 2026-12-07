@@ -10,6 +10,9 @@ sign-in. The code is in [apps/mcp](../apps/mcp); the design and the phases still
 
 ## Connecting
 
+Each site explains this for its visitors at `/docs/assistants/` (for example https://airdata.dev/docs/assistants/),
+with questions about that site's own data. The page is `apps/web/src/pages/docs/assistants.astro`.
+
 **Claude (claude.ai, Claude Desktop):** add a custom connector with the URL above. A datasites API key is optional. If you
 have one, give it in the connector's settings so it is sent as the `X-API-Key` header.
 
@@ -100,7 +103,9 @@ Only tool calls count. `initialize` and `tools/list` are free.
 - **Errors:** a bad or revoked key gets HTTP 401, and a suspended account 403. There is deliberately no
   `WWW-Authenticate` challenge, because it would send clients looking for an OAuth server that doesn't exist. Going over
   a limit is not an HTTP error. The tool answers with a message the model can relay, saying to wait a minute or add a key.
-- **No self-serve signup yet.** Keys are issued by hand (see [SETUP.md](SETUP.md)); phase 4 of the plan adds signup.
+- **Self-serve keys:** anyone gets a free key at https://visualizedata.dev/keys/, by email or GitHub (phase 4,
+  [research/07-self-serve-keys.md](research/07-self-serve-keys.md)). Pro keys are still issued by hand (see
+  [SETUP.md](SETUP.md)). A keyless caller over its limit is told where to get one.
 
 **What is recorded:** for each tool call, the tool name, plan, account (keyed calls only), answer size, Cloudflare
 location and whether it succeeded, in the `datasites_mcp_usage` Analytics Engine dataset. Tool arguments and answers

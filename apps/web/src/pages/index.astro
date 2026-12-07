@@ -8,6 +8,7 @@ import { indicatorsForSite, VISUALIZEDATA_ORG } from "../lib/visualizedata";
 import { defaultSelection, formatsOffered } from "../lib/datasets";
 import { quickstart } from "../lib/snippets";
 import { apiUrl, paths } from "../lib/urls";
+import { ASSISTANTS_PAGE, FREE_RATE_LIMIT, KEYS_PAGE } from "../lib/api-facts";
 
 const first = siteDatasets.find((d) => !d.discontinued) ?? siteDatasets[0] ?? null;
 const lines = quickstart({
@@ -83,7 +84,8 @@ const shown = indicators.slice(0, 6);
       <CodeBlock code={lines.join("\n")} label="Quickstart commands" id="quickstart" />
       <p class="small muted">
         Base URL: <a class="mono" href={apiUrl(apiBase, site.id, paths.root())}>{apiBase.replace(/^https?:\/\//, "")}</a>. Next: the
-        <a href="/docs/">docs</a> and the <a href="/docs/reference/">API reference</a>.
+        <a href="/docs/">docs</a> and the <a href="/docs/reference/">API reference</a>, or
+        <a href={ASSISTANTS_PAGE}>ask an AI assistant</a> instead.
       </p>
     </aside>
   </div>
@@ -93,7 +95,7 @@ const shown = indicators.slice(0, 6);
     <ul class="features">
       <li>
         <h3>Plain files over HTTPS</h3>
-        <p>{formatsOffered(kinds)} No key or signup.</p>
+        <p>{formatsOffered(kinds)} No key or signup, and a <a href={KEYS_PAGE}>free key</a> raises the limit to {FREE_RATE_LIMIT.requests} requests a minute.</p>
       </li>
       <li>
         <h3>Versions you can cite</h3>

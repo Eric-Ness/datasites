@@ -193,6 +193,14 @@ describe("rate limits per plan", () => {
     expect(res.headers.get("ratelimit")).toBeNull();
     expect(res.headers.get("ratelimit-policy")).toBeNull();
     expect(res.headers.get("x-plan")).toBe("free");
+    expect(((await res.json()) as { hint?: string }).hint).toBeUndefined(); // a key holder already has one
+  });
+
+  it("points an anonymous caller over the limit to the keys page", async () => {
+    env = { RL_ANON: new FakeLimiter(false).asBinding() };
+    const res = await request("/v1");
+    expect(res.status).toBe(429);
+    expect(((await res.json()) as { hint?: string }).hint).toContain("https://visualizedata.dev/keys/");
   });
 });
 

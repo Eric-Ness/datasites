@@ -1,0 +1,129 @@
+---
+import Base from "../../layouts/Base.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import { site, siteDatasets } from "../../lib/site";
+import { clientSetups, exampleQuestions, SERVER_NAME } from "../../lib/assistants";
+import { FREE_RATE_LIMIT, KEYS_PAGE, MCP_KEYLESS_LIMIT, MCP_URL } from "../../lib/api-facts";
+
+const clients = clientSetups(MCP_URL);
+const questions = exampleQuestions(site, siteDatasets);
+
+const tools = [
+  ["search_datasets", "Finds datasets by words, or lists one site's, with coverage and a one-line summary."],
+  ["describe_dataset", "Columns with units, coverage, places or table partitions, caveats, source, license and downloads."],
+  ["get_series", "One series at one place, optionally between two dates."],
+  ["query_table", "Rows of a table, with filters, chosen columns and sorting, up to 200 rows at a time."],
+  ["get_download_link", "The full CSV and Parquet files with their sizes, for analysis outside the chat."],
+];
+---
+
+<Base
+  title="AI assistants"
+  description={`Ask Claude, VS Code, Cursor or another AI assistant about ${site.name} data, through the collection's MCP server.`}
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/docs/">Docs</a></li>
+      <li><span aria-current="page">AI assistants</span></li>
+    </ol>
+  </nav>
+  <header class="hero">
+    <p class="eyebrow">Docs</p>
+    <h1>Ask an AI assistant about {site.domain}</h1>
+    <p class="lede" style="max-width:none">
+      Connect Claude or another AI assistant to the collection's MCP server and it can look up this site's datasets for
+      you: find the right one, read the numbers and cite where they came from. It is free, and you don't need an account or
+      a key.
+    </p>
+  </header>
+
+  <div class="prose" style="max-width:none">
+    <section class="section" id="how" aria-labelledby="how-h">
+      <h2 id="how-h">How it works</h2>
+      <p>
+        MCP (the Model Context Protocol) is a standard way for an assistant to use outside tools. Our server gives it five
+        read-only tools over the same published files as the <a href="/docs/">API</a>, for every site in the collection.
+        Each answer carries the dataset's version, source, license and caveats, and the assistant is told to pass the
+        caveats on.
+      </p>
+      <p>The server's address, for any assistant that asks for one:</p>
+      <CodeBlock code={MCP_URL} label="MCP server address" id="mcp-url" />
+    </section>
+
+    <section class="section" id="claude" aria-labelledby="claude-h">
+      <h2 id="claude-h">Claude (claude.ai and the desktop app)</h2>
+      <ol>
+        <li>Open <strong>Settings</strong>, then <strong>Connectors</strong>.</li>
+        <li>Choose <strong>Add custom connector</strong>.</li>
+        <li>Name it <code>{SERVER_NAME}</code> and paste the address above. Leave the advanced settings empty: there is no sign-in.</li>
+        <li>In a chat, turn the connector on from the tools menu, then ask a question.</li>
+      </ol>
+      <p class="muted">
+        Which plans can add custom connectors is up to Anthropic, and the menu names can change. Claude's help pages have the
+        current steps.
+      </p>
+    </section>
+
+    {
+      clients.map((c) => (
+        <section class="section" id={c.id} aria-labelledby={`${c.id}-h`}>
+          <h2 id={`${c.id}-h`}>{c.name}</h2>
+          <p>{c.where}</p>
+          <CodeBlock code={c.code} label={`${c.name} setup`} id={`setup-${c.id}`} />
+          <p class="small muted">With a key: {c.withKey}</p>
+        </section>
+      ))
+    }
+
+    <section class="section" id="other" aria-labelledby="other-h">
+      <h2 id="other-h">Other assistants</h2>
+      <p>
+        Any MCP client that supports remote servers over Streamable HTTP can use the address above. The server needs no
+        sign-in, so choose "no authentication" if the client asks.
+      </p>
+    </section>
+
+    <section class="section" id="try" aria-labelledby="try-h">
+      <h2 id="try-h">Questions to try</h2>
+      <p>Naming {site.domain} helps the assistant look in the right place.</p>
+      <ul>
+        {questions.map((q) => <li>{q}</li>)}
+      </ul>
+    </section>
+
+    <section class="section" id="tools" aria-labelledby="tools-h">
+      <h2 id="tools-h">What the assistant can do</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="MCP tools">
+        <table>
+          <thead>
+            <tr><th scope="col">Tool</th><th scope="col">Does</th></tr>
+          </thead>
+          <tbody>
+            {tools.map(([name, does]) => <tr><td class="code-cell">{name}</td><td>{does}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p>It can read data but never change it, and big answers are cut short with a link to the full file.</p>
+    </section>
+
+    <section class="section" id="limits" aria-labelledby="limits-h">
+      <h2 id="limits-h">Limits and keys</h2>
+      <p>
+        Without a key, Claude's connectors share {MCP_KEYLESS_LIMIT.sharedByClaude} tool calls a minute among everyone using
+        them, and other assistants get {MCP_KEYLESS_LIMIT.perAddress} a minute per IP address. A
+        <a href={KEYS_PAGE}>free API key</a> gives you {FREE_RATE_LIMIT.requests} a minute of your own, on this server and on
+        every site's API. Send it as an <code>X-API-Key</code> header, as each section above shows, where your assistant lets
+        you set one.
+      </p>
+    </section>
+
+    <section class="section" id="recorded" aria-labelledby="recorded-h">
+      <h2 id="recorded-h">What we record</h2>
+      <p>
+        For each tool call: the tool's name, the plan, the account for keyed calls, the answer's size, the Cloudflare
+        location and whether it worked. Not your questions, the tool's arguments or its answers. Your assistant's own
+        provider handles your chats under its own policy. See <a href="/privacy/#assistants">privacy</a>.
+      </p>
+    </section>
+  </div>
+</Base>

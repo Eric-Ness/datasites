@@ -5,6 +5,7 @@
 // keyless: limited per IP address, except Claude's connectors, which call from Anthropic's cloud for every user and
 // so share one limit across those ranges. Only tool calls are limited and counted; initialize and tools/list are free.
 import { hashKey, isCached, KEY_PATTERN, lookupKey, presentedKey, type Plan } from "@datasites/api/keys";
+import { KEYS_PAGE } from "@datasites/api/signup";
 import { countRequest, utcDay, writeDataPoint } from "@datasites/api/usage";
 
 /**
@@ -117,13 +118,13 @@ export async function charge(env: Env, caller: Caller): Promise<string | null> {
     key = `shared:${caller.shared}`;
     message =
       "The keyless limit shared by everyone using this server from Claude (300 tool calls a minute) is used up. " +
-      "Wait a minute and try again, or add a free datasites API key to this connector as its X-API-Key header.";
+      `Wait a minute and try again, or add a free datasites API key (${KEYS_PAGE}) to this connector as its X-API-Key header.`;
   } else {
     limiter = env.MCP_ANON as RateLimit | undefined;
     key = `ip:${caller.ip}`;
     message =
       "The keyless limit for this address (120 tool calls a minute) is used up. Wait a minute and try again, " +
-      "or send a free datasites API key as the X-API-Key header.";
+      `or send a free datasites API key (${KEYS_PAGE}) as the X-API-Key header.`;
   }
   if (!limiter) return null;
   return (await limiter.limit({ key })).success ? null : message;

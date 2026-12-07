@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { siteByHost, siteById, type Site } from "@datasites/registry";
 import { CORS_HEADERS, defer, problem, SECURITY_HEADERS } from "./http";
 import { hashKey, isCached, KEY_PATTERN, lookupKey, presentedKey, type Plan } from "./keys";
+import { KEYS_PAGE } from "./signup";
 import { countRequest, utcDay, writeDataPoint } from "./usage";
 
 export type { Plan } from "./keys";
@@ -61,8 +62,8 @@ function invalidKey(c: Context<AppEnv>, detail: string): Response {
   return res;
 }
 
-function tooManyRequests(c: Context<AppEnv>, detail: string): Response {
-  const res = problem(c, 429, "rate-limited", "Too many requests", detail);
+function tooManyRequests(c: Context<AppEnv>, detail: string, hint?: string): Response {
+  const res = problem(c, 429, "rate-limited", "Too many requests", detail, hint ? { hint } : undefined);
   res.headers.set("retry-after", "60"); // every limiter binding uses a 60-second period
   return res;
 }
@@ -133,6 +134,7 @@ export const rateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
       return tooManyRequests(
         c,
         plan === "anonymous" ? "Slow down, use the bulk download files, or get a free API key." : `Your ${plan} plan's rate limit was reached.`,
+        plan === "anonymous" ? `A free API key raises the limit. Get one at ${KEYS_PAGE} with an email address or GitHub.` : undefined,
       );
     }
   }

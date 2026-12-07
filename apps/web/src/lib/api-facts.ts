@@ -16,6 +16,12 @@ export const KEY_EMAILS_PER_DAY = 3;
 /** apps/mcp: the MCP server every key also works on. */
 export const MCP_URL = "https://mcp.visualizedata.dev/mcp";
 
+/** apps/mcp/wrangler.jsonc, ratelimits MCP_ANON and MCP_SHARED (production): keyless tool calls a minute. */
+export const MCP_KEYLESS_LIMIT = { perAddress: 120, sharedByClaude: 300 };
+
+/** Where each site explains connecting an AI assistant to the MCP server. */
+export const ASSISTANTS_PAGE = "/docs/assistants/";
+
 /** apps/api/src/middleware.ts: the Retry-After a 429 carries. */
 export const RETRY_AFTER_SECONDS = 60;
 
@@ -114,7 +120,7 @@ export const PROBLEM_TYPES: ProblemType[] = [
     status: 429,
     title: "Too many requests",
     when: `More than ${ANONYMOUS_RATE_LIMIT.requests} requests in ${ANONYMOUS_RATE_LIMIT.periodSeconds} seconds from one IP address.`,
-    fix: `Wait for the Retry-After header (${RETRY_AFTER_SECONDS} seconds), cache with ETags, or fetch the bulk download once instead of many small files.`,
+    fix: `Wait for the Retry-After header (${RETRY_AFTER_SECONDS} seconds), cache with ETags, or fetch the bulk download once instead of many small files. A free API key from ${KEYS_PAGE} raises the limit to ${FREE_RATE_LIMIT.requests} requests a minute.`,
   },
   {
     slug: "data-unavailable",

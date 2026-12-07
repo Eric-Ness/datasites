@@ -167,7 +167,8 @@ Prices from Cloudflare's pages on the day [V]:
    answered from Parquet. Table Parquet files are now written partition-first in 50,000-row groups; water-quality-measures,
    whose key-order file scatters a partition over most of it, gets that layout when it is rebuilt (contract version 2).
 4. **Self-serve keys** with email or GitHub sign-in, for the API and MCP together, then a page on each site saying how to connect an
-   assistant. Planned in [07-self-serve-keys.md](07-self-serve-keys.md).
+   assistant. Planned in [07-self-serve-keys.md](07-self-serve-keys.md). Keys done 7 December 2026 (PRs 91-92); the
+   `/docs/assistants/` page on every site followed, with the keys page linked from each site's footer, home page and 429 errors.
 5. **OAuth, if wanted for ChatGPT,** and a listing in the public MCP registry and Anthropic's connector directory.
 
 Phases 1 and 2 are a few days each; 3 depends on the trial. Each ends with its own PR.
