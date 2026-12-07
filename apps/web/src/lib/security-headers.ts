@@ -4,7 +4,6 @@
 // different hash and doesn't run. Inline scripts must be the same on every page for the list to stay short: put
 // per-page values in data attributes, not in the script text.
 import { createHash } from "node:crypto";
-import { TURNSTILE_ORIGIN } from "./keys";
 
 /** Far more distinct inline scripts than this means a per-page value leaked into one. */
 export const MAX_INLINE_SCRIPTS = 20;
@@ -31,12 +30,23 @@ export function inlineScriptHashes(pages: Iterable<string>): string[] {
 const ANALYTICS_SCRIPT = "https://static.cloudflareinsights.com";
 const ANALYTICS_REPORT = "https://cloudflareinsights.com";
 
-/**
- * The Content-Security-Policy for a site whose pages fetch data from apiBase. `frames` adds an origin whose script
- * and frame a page may load: Cloudflare Turnstile, on the keys page only.
- */
-export function contentSecurityPolicy(scriptHashes: readonly string[], apiBase: string, frames?: string): string {
-  const api = new URL(apiBase).origin;
+/** What one page may load beyond the site-wide policy. */
+export interface PageAllowance {
+  path: string;
+  /** An origin whose script and frame the page may load (Cloudflare Turnstile, on the keys page). */
+  frames?: string;
+  /** More API bases the page may fetch from (the gallery draws from every site's API). */
+  connect?: readonly string[];
+}
+
+/** The Content-Security-Policy for a site whose pages fetch data from apiBase, widened for one page by `allow`. */
+export function contentSecurityPolicy(
+  scriptHashes: readonly string[],
+  apiBase: string,
+  allow: Omit<PageAllowance, "path"> = {},
+): string {
+  const { frames } = allow;
+  const api = [...new Set([apiBase, ...(allow.connect ?? [])].map((b) => new URL(b).origin))].join(" ");
   return [
     "default-src 'self'",
     ["script-src 'self'", ...scriptHashes, ANALYTICS_SCRIPT, ...(frames ? [frames] : [])].join(" "),
@@ -74,10 +84,10 @@ export function securityTxt(domain: string, now: Date): string {
 }
 
 /**
- * The whole _headers file. Each path in `turnstilePages` gets its own CSP that also allows Turnstile: the "!" line
- * detaches the site-wide one first, because two matching CSP headers would both apply and the stricter would win.
+ * The whole _headers file. Each page in `pages` gets its own, wider CSP: the "!" line detaches the site-wide one
+ * first, because two matching CSP headers would both apply and the stricter would win.
  */
-export function headersFile(scriptHashes: readonly string[], apiBase: string, turnstilePages: readonly string[] = []): string {
+export function headersFile(scriptHashes: readonly string[], apiBase: string, pages: readonly PageAllowance[] = []): string {
   const headers: Record<string, string> = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "Content-Security-Policy": contentSecurityPolicy(scriptHashes, apiBase),
@@ -89,10 +99,10 @@ export function headersFile(scriptHashes: readonly string[], apiBase: string, tu
     "Cross-Origin-Resource-Policy": "same-site",
   };
   const lines = Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
-  const pages = turnstilePages.flatMap((path) => [
+  const overrides = pages.flatMap(({ path, ...allow }) => [
     path,
     "  ! Content-Security-Policy",
-    `  Content-Security-Policy: ${contentSecurityPolicy(scriptHashes, apiBase, TURNSTILE_ORIGIN)}`,
+    `  Content-Security-Policy: ${contentSecurityPolicy(scriptHashes, apiBase, allow)}`,
   ]);
-  return ["# Written by the build (src/lib/security-headers.ts). Do not edit.", "/*", ...lines, ...pages, ""].join("\n");
+  return ["# Written by the build (src/lib/security-headers.ts). Do not edit.", "/*", ...lines, ...overrides, ""].join("\n");
 }

@@ -48,7 +48,7 @@ describe("headersFile", () => {
 
   it("lets Turnstile load only on the pages that need it, replacing the site-wide CSP there", () => {
     expect(headersFile([], "https://api.airdata.dev")).not.toContain("challenges.cloudflare.com");
-    const text = headersFile(["'sha256-x'"], "https://api.visualizedata.dev", ["/keys/"]);
+    const text = headersFile(["'sha256-x'"], "https://api.visualizedata.dev", [{ path: "/keys/", frames: "https://challenges.cloudflare.com" }]);
     const block = text.slice(text.indexOf("\n/keys/\n"));
     expect(block).toContain("\n  ! Content-Security-Policy\n");
     const csp = /Content-Security-Policy: (.+)/.exec(block)![1]!;
@@ -57,6 +57,18 @@ describe("headersFile", () => {
     expect(csp).toContain("connect-src 'self' https://api.visualizedata.dev");
     // The site-wide policy (under /*) still has no frame-src.
     expect(text.slice(0, text.indexOf("\n/keys/\n"))).not.toContain("challenges.cloudflare.com");
+  });
+
+  it("lets the gallery fetch from every site's API, and only the gallery", () => {
+    const bases = ["https://api.visualizedata.dev", "https://api.climatedata.dev", "https://api.waterdata.dev/"];
+    const text = headersFile([], "https://api.visualizedata.dev", [{ path: "/gallery/", connect: bases }]);
+    const [site, gallery] = text.split("\n/gallery/\n");
+    expect(/connect-src ([^;]+)/.exec(site!)![1]).toBe("'self' https://api.visualizedata.dev https://cloudflareinsights.com");
+    expect(gallery).toContain("! Content-Security-Policy");
+    expect(/connect-src ([^;]+)/.exec(gallery!)![1]).toBe(
+      "'self' https://api.visualizedata.dev https://api.climatedata.dev https://api.waterdata.dev https://cloudflareinsights.com",
+    );
+    expect(gallery).not.toContain("frame-src");
   });
 });
 
