@@ -64,6 +64,10 @@ schema:
 checks:
   min_rows: 15000
   rows_min_ratio: 0.95
+  # On 2026-12-15 the 03:19 UTC query returned 16,218 element sets instead of ~32,700 and a rerun at 12:04 was
+  # whole again: Space-Track sometimes answers short for a few hours. The first short answer is a source miss,
+  # retried by ingest-satellite's 06:19 run; a second one in a row blocks and pages.
+  row_drop_is_miss: true
   ranges:
     eccentricity: [0, 1]
     inclination: [0, 180]

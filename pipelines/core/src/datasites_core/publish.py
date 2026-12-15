@@ -58,7 +58,7 @@ UPLOAD_BATCH = 64  # files in flight at once; bounds memory while uploading big 
 @dataclass
 class RunResult:
     ref: str
-    outcome: str  # "published" | "unchanged" | "blocked"
+    outcome: str  # "published" | "unchanged" | "blocked" | "upstream-short" (a row drop counted as a source miss)
     version: str | None
     report: Report | None
     blobs_written: int = 0
@@ -444,7 +444,14 @@ def run_dataset(
     fetcher: Fetcher = fetch,
     now: datetime | None = None,
     run_url: str | None = None,
+    alert_after: int = 1,
 ) -> RunResult:
+    """Fetch, validate and publish one dataset.
+
+    alert_after: for a contract with checks.row_drop_is_miss, how many runs in a row a row drop may count as a
+    source miss before it blocks. A miss quarantines the version but leaves checked_at alone, so the next
+    scheduled run retries it, and leaves blocked_version unset, so the API's freshness check does not page.
+    """
     now = now or datetime.now(timezone.utc)
     state = load_state(store, contract)
     state["last_attempt_at"] = iso(now)
@@ -545,17 +552,26 @@ def run_dataset(
 
         report.warnings.extend(notes)
 
-        # The same bad content seen again on a later day: keep the existing quarantined version.
-        already_quarantined = next((v for v in (manifest or {}).get("quarantined", []) if v.endswith(f".{tree[:10]}")), None)
-        if report.blocking and already_quarantined:
+        def block(vid: str) -> RunResult:
+            if (contract.checks.row_drop_is_miss and report.only_row_drop
+                    and state["consecutive_failures"] + 1 < alert_after):
+                state["consecutive_failures"] += 1
+                state["last_error"] = f"source answered short: {report.errors[0]}; retrying on the next run"
+                save_state(store, contract, state)
+                return RunResult(contract.ref, "upstream-short", vid, report, uploader.written)
             state.update(
                 checked_at=iso(now),
                 upstream=upstream,
-                blocked_version=already_quarantined,
+                blocked_version=vid,
                 last_error="validation blocked: " + "; ".join(report.errors),
             )
             save_state(store, contract, state)
-            return RunResult(contract.ref, "blocked", already_quarantined, report, uploader.written)
+            return RunResult(contract.ref, "blocked", vid, report, uploader.written)
+
+        # The same bad content seen again on a later day: keep the existing quarantined version.
+        already_quarantined = next((v for v in (manifest or {}).get("quarantined", []) if v.endswith(f".{tree[:10]}")), None)
+        if report.blocking and already_quarantined:
+            return block(already_quarantined)
 
         file_map, file_shards = _file_map(uploader, files)
         doc: dict[str, Any] = {
@@ -605,14 +621,7 @@ def run_dataset(
         if report.blocking:
             if manifest and vid not in manifest["quarantined"]:
                 write_manifest(store, contract, {**manifest, "quarantined": [*manifest["quarantined"], vid]}, manifest_etag)
-            state.update(
-                checked_at=iso(now),
-                upstream=upstream,
-                blocked_version=vid,
-                last_error="validation blocked: " + "; ".join(report.errors),
-            )
-            save_state(store, contract, state)
-            return RunResult(contract.ref, "blocked", vid, report, uploader.written)
+            return block(vid)
 
         write_manifest(store, contract, advance(manifest, contract, vid, now), manifest_etag)
         rebuild_catalog(store, contract.site)

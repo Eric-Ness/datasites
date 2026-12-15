@@ -49,6 +49,9 @@ class Column:
 @dataclass(frozen=True)
 class Checks:
     rows_min_ratio: float | None = None
+    # A row drop below rows_min_ratio, when it is the only error, counts as a source miss (see cli --alert-after)
+    # instead of a block: for sources that sometimes answer short for a few hours (Space-Track's GP query, 2026-12-15).
+    row_drop_is_miss: bool = False
     min_rows: int | None = None
     ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
     max_null_fraction: dict[str, float] = field(default_factory=dict)
@@ -253,6 +256,7 @@ def parse_contract(site: str, data: dict[str, Any], where: str) -> Contract:
     revisions = raw_checks.get("revisions") or {}
     checks = Checks(
         rows_min_ratio=raw_checks.get("rows_min_ratio"),
+        row_drop_is_miss=bool(raw_checks.get("row_drop_is_miss", False)),
         min_rows=raw_checks.get("min_rows"),
         ranges={k: (float(v[0]), float(v[1])) for k, v in (raw_checks.get("ranges") or {}).items()},
         max_null_fraction={k: float(v) for k, v in (raw_checks.get("max_null_fraction") or {}).items()},
@@ -264,6 +268,8 @@ def parse_contract(site: str, data: dict[str, Any], where: str) -> Contract:
     for name in [*checks.ranges, *checks.max_null_fraction]:
         if name not in names:
             raise ContractError(f"{where}: check refers to unknown column {name!r}")
+    if checks.row_drop_is_miss and checks.rows_min_ratio is None:
+        raise ContractError(f"{where}: checks.row_drop_is_miss needs checks.rows_min_ratio")
     if kind == "files" and not checks.required_files:
         raise ContractError(f"{where}: a files dataset needs checks.required_files")
 
