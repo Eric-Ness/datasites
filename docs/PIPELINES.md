@@ -51,6 +51,8 @@ schema:                       # output columns, in order
   - { name: anomaly, type: float, unit: degF, nullable: true }
 checks:                       # all optional
   rows_min_ratio: 0.995       # block if rows drop below 99.5% of the previous version
+  row_drop_is_miss: false     # true: a row drop that is the only error counts as a source miss under the run's
+                              #   --alert-after (quarantined, retried by the next run, no page) instead of a block
   min_rows: 1000
   ranges: { value: [-80, 130] }
   max_null_fraction: { value: 0.01 }

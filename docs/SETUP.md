@@ -125,6 +125,8 @@ Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`. 
 - A run time limit for the slow-run alert: 360 minutes for archive-echo (a full snapshot took 134 from a home connection), 60 minutes for water (runs can take that long), 20 minutes for wildfire (runs take 3 to 12, depending on how much fire data changed, and the workflow stops at 20), 30 minutes for election (while roll-calls fills in its history, a run fetches for up to 25 minutes and the workflow stops at 45; afterwards runs take about 3) and 10 minutes for the others (they take under 10).
 - A `datasites` tag on the checks, so `https://ping.tickharbor.net/api/v1/status?tag=datasites` shows them together.
 
+ingest-satellite also runs at 06:19 UTC to retry a dataset the 03:19 run missed. Its ping only moves the check's next due time to the following 03:19, so the check keeps the single 03:19 schedule.
+
 The project's email and ntfy channels deliver the alerts.
 
 `gh secret set` asks for the value, so the URL never lands in your shell history. The ingest secrets live in the `production` environment, so manual runs against `staging` don't ping.

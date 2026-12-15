@@ -30,6 +30,11 @@ class DataWarning(UserWarning):
 class Report:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    row_drop: bool = False  # one of the errors is the rows_min_ratio check
+
+    @property
+    def only_row_drop(self) -> bool:
+        return self.row_drop and len(self.errors) == 1
 
     @property
     def blocking(self) -> bool:
@@ -90,6 +95,7 @@ def _rows_ratio(contract: Contract, table: pl.DataFrame, previous: pl.DataFrame,
     ratio = contract.checks.rows_min_ratio
     if ratio is not None and len(table) < ratio * len(previous):
         report.errors.append(f"row count fell from {len(previous)} to {len(table)} (limit {ratio:.1%})")
+        report.row_drop = True
 
 
 def validate_series(contract: Contract, table: pl.DataFrame, previous: pl.DataFrame | None, known: dict[str, str]) -> Report:

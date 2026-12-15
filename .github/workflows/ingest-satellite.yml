@@ -7,12 +7,19 @@ name: ingest-satellite
 #   - gp-current: one Space-Track login, one bulk GP query and a logout. Space-Track asks for GP pulls at
 #     most hourly and at a minute other than :00 or :30; this runs once a day at :19. Without the two
 #     SPACETRACK_* secrets the run reports it as needs-credentials and carries on.
+# --alert-after 2 and the 06:19 run: a source that misses (GCAT unreachable, or Space-Track answering short, which
+# gp-current's checks.row_drop_is_miss counts as a miss) keeps its last version without failing the job. The 06:19
+# run passes --only-missed: it retries just the datasets the 03:19 run missed, and on a normal day skips them all
+# without a request to any source. A second miss in a row fails the run and pages. The 03:19 run passes --force:
+# after a 06:19 retry the next 03:19 run is only 21 hours later, under a daily dataset's due threshold (21.6 h),
+# and without it the dataset would drift to 06:19 and lose its retry.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 
 on:
   schedule:
     - cron: "19 3 * * *" # 03:19 UTC; odd minutes avoid GitHub's top-of-the-hour queue
+    - cron: "19 6 * * *" # 06:19 UTC: retries a dataset the 03:19 run missed; otherwise everything is not due
   workflow_dispatch:
     inputs:
       dataset:
@@ -61,11 +68,17 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           SPACETRACK_USERNAME: ${{ secrets.SPACETRACK_USERNAME }}
           SPACETRACK_PASSWORD: ${{ secrets.SPACETRACK_PASSWORD }}
-        run: >
-          uv run --frozen datasites run "${{ inputs.dataset || 'satellitedata' }}"
-          --target "${{ inputs.target || 'production' }}"
-          ${{ inputs.force && '--force' || '' }}
-          --summary "$GITHUB_STEP_SUMMARY"
+          SCHEDULE: ${{ github.event.schedule }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          case "$SCHEDULE" in
+            "19 6 * * *") mode=--only-missed ;;
+            "19 3 * * *") mode=--force ;;
+            *) mode=$([ "$FORCE" = true ] && echo --force || true) ;;
+          esac
+          uv run --frozen datasites run "${{ inputs.dataset || 'satellitedata' }}" \
+            --target "${{ inputs.target || 'production' }}" \
+            $mode --alert-after 2 --summary "$GITHUB_STEP_SUMMARY"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
         run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true

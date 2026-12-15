@@ -4,7 +4,11 @@ Exit codes: 0 published or unchanged, 2 blocked by validation, 1 error.
 
 With --alert-after N, a dataset whose source can't be reached (connection errors, timeouts, or 429/5xx after
 every retry) counts as an error only once it has failed N runs in a row; until then the run reports it as
-"upstream-down" and keeps serving the last version. Any other error fails the run at once.
+"upstream-down" and keeps serving the last version. Any other error fails the run at once. A dataset whose
+contract sets checks.row_drop_is_miss counts a row drop the same way ("upstream-short").
+
+With --only-missed, only datasets whose last run missed (consecutive_failures > 0) run, due or not; the rest are
+skipped without a request. A workflow's later retry run uses it (ingest-satellite at 06:19 UTC).
 """
 
 from __future__ import annotations
@@ -114,13 +118,21 @@ def cmd_run(args: argparse.Namespace) -> int:
                 needs_credentials.append(ref)
                 print(json.dumps({"dataset": ref, "outcome": "needs-credentials", "missing": missing}))
                 continue
-            if not args.force and not_due(contract, store, now):
+            if args.only_missed:
+                if not load_state(store, contract).get("consecutive_failures", 0):
+                    skipped += 1
+                    print(json.dumps({"dataset": ref, "outcome": "not-missed"}))
+                    continue
+            elif not args.force and not_due(contract, store, now):
                 skipped += 1
                 print(json.dumps({"dataset": ref, "outcome": "not-due", "check_every": contract.check_every}))
                 continue
-            result = run_dataset(contract, store, run_url=_run_url())
-            results.append(result)
+            result = run_dataset(contract, store, run_url=_run_url(), alert_after=args.alert_after)
             print(json.dumps(result.as_dict()))
+            if result.outcome == "upstream-short":
+                down.append((ref, result.report.errors[0] if result.report else "row count fell"))
+                continue
+            results.append(result)
         except Exception as err:  # keep going so one broken source doesn't stop the others
             message = f"{type(err).__name__}: {err}"
             misses = load_state(store, contract).get("consecutive_failures", 0) if upstream_down(err) else None
@@ -139,7 +151,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     counts = {o: sum(1 for r in results if r.outcome == o) for o in ("published", "unchanged")}
     print(
         f"RUN OK {len(results) + skipped + len(needs_credentials) + len(down)} datasets "
-        f"(published {counts['published']}, unchanged {counts['unchanged']}, not due {skipped}, "
+        f"(published {counts['published']}, unchanged {counts['unchanged']}, not due {skipped}, "  # incl. not missed
         f"needs credentials {len(needs_credentials)}{f', upstream down {len(down)}' if down else ''})"
     )
     return 0
@@ -202,8 +214,13 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--summary", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
     run.add_argument("--force", action="store_true", help="run even if the dataset was checked within its check_every")
     run.add_argument(
+        "--only-missed", action="store_true",
+        help="run only datasets whose last run missed (a retry run); skip the rest without a request",
+    )
+    run.add_argument(
         "--alert-after", type=int, default=1, metavar="N",
-        help="fail the run for an unreachable source only once the dataset has failed N runs in a row (default 1)",
+        help="fail the run for an unreachable (or, with checks.row_drop_is_miss, short) source only once the dataset "
+        "has missed N runs in a row (default 1)",
     )
 
     for name, text in (("rollback", "point a dataset back at a previous version"), ("promote", "publish a reviewed quarantined version")):
