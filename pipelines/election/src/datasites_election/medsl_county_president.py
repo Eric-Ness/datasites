@@ -2,9 +2,8 @@
 (doi:10.7910/DVN/VOQCHQ).
 
 Dataverse asks for a guestbook response before it serves this file, so a person downloads it into
-data/sources/medsl/ and collect() reads it from there (see that folder's README). Dataverse's metadata
-needs no guestbook, so collect() checks that copy's MD5 against the cited version and stops when MEDSL
-publishes a new one.
+data/sources/medsl/ and collect() reads it from there (see that folder's README). collect() checks that
+copy's MD5, and stops when DataCite lists a newer version than the contract cites.
 
 Source columns: state,county_name,year,state_po,county_fips,office,candidate,party,candidatevotes,
 totalvotes,version,mode
@@ -45,6 +44,7 @@ from . import medsl
 
 DOI = "doi:10.7910/DVN/VOQCHQ"
 FILENAME = "countypres_2000-2024.csv"
+MD5 = "bd6661282936006b4ef4f5ee71418f3e"  # Dataverse's checksum for this file in the cited version
 SOURCE_COLUMNS = [
     "state", "county_name", "year", "state_po", "county_fips", "office", "candidate", "party",
     "candidatevotes", "totalvotes", "version", "mode",
@@ -58,10 +58,7 @@ WHAT = "MEDSL county presidential"
 
 
 def collect(ctx) -> dict[str, bytes]:
-    body = medsl.local_file(FILENAME)
-    meta = ctx.get_json(medsl.dataset_api_url(), params={"persistentId": DOI})
-    medsl.check_local_copy(meta, DOI, FILENAME, ctx.contract.source.attribution, body)
-    return {"countypres": body}
+    return {"countypres": medsl.cited_copy(ctx, DOI, FILENAME, MD5)}
 
 
 def transform(raw: dict[str, bytes]) -> pl.DataFrame:

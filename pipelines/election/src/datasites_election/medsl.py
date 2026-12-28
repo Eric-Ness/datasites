@@ -1,9 +1,13 @@
 """Shared helpers for MIT Election Data + Science Lab (MEDSL) files on Harvard Dataverse.
 
 MEDSL publishes each dataset as a versioned Dataverse record (doi:10.7910/DVN/...). The contract's
-attribution is the Dataverse citation, which names the version ("Harvard Dataverse, V8"), so a
-pipeline downloads exactly that version and stops with a clear error when MEDSL publishes a new one.
-A person then reviews the change, updates the citation and bumps the contract version.
+attribution is the Dataverse citation, which names the version ("Harvard Dataverse, V8"). The files of
+that version are committed in data/sources/medsl/, because Dataverse refuses automated clients (403 on
+every API path since December 2026) and puts two of the three behind a guestbook form.
+
+Each run asks DataCite, the registry Dataverse sends its DOI records to, for the latest version, and
+stops with a clear error when MEDSL has published a new one. A person then downloads the new file,
+updates its MD5 and the citation, and bumps the contract version.
 """
 
 from __future__ import annotations
@@ -11,24 +15,13 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from typing import Any
 
 import polars as pl
 
 from datasites_core.contracts import repo_root
 
-DATAVERSE = "https://dataverse.harvard.edu"
+DATACITE = "https://api.datacite.org/dois"
 CITED_VERSION = re.compile(r"Harvard Dataverse, V(\d+)(?:\.(\d+))?\b")
-
-
-def dataset_api_url() -> str:
-    """Dataverse's native API for a dataset's metadata; pass persistentId=doi:... as a parameter."""
-    return f"{DATAVERSE}/api/datasets/:persistentId/"
-
-
-def access_url(file_id: int) -> str:
-    """The data-access API. format=original returns the file as MEDSL uploaded it (CSV), not Dataverse's .tab copy."""
-    return f"{DATAVERSE}/api/access/datafile/{file_id}?format=original"
 
 
 def cited_version(attribution: str) -> tuple[int, int]:
@@ -39,55 +32,33 @@ def cited_version(attribution: str) -> tuple[int, int]:
     return int(m.group(1)), int(m.group(2) or 0)
 
 
-def latest_version(meta: dict[str, Any], doi: str, attribution: str) -> dict[str, Any]:
-    """The latest released version, which must be the version the contract cites."""
-    data = meta.get("data") or {}
-    latest = data.get("latestVersion") or {}
-    if latest.get("versionState") != "RELEASED":
-        raise RuntimeError(f"{doi}: the latest version is {latest.get('versionState')!r}, not RELEASED")
-    found = (int(latest.get("versionNumber", -1)), int(latest.get("versionMinorNumber", 0)))
-    cited = cited_version(attribution)
+def check_version(ctx, doi: str) -> None:
+    """The latest version DataCite lists for the DOI must be the version the contract cites."""
+    record = ctx.get_json(f"{DATACITE}/{doi.removeprefix('doi:')}")
+    listed = ((record.get("data") or {}).get("attributes") or {}).get("version")
+    m = re.fullmatch(r"(\d+)(?:\.(\d+))?", str(listed or ""))
+    if not m:
+        raise RuntimeError(f"{doi}: DataCite lists no version number (got {listed!r})")
+    found = (int(m.group(1)), int(m.group(2) or 0))
+    cited = cited_version(ctx.contract.source.attribution)
     if found != cited:
         raise RuntimeError(
             f"{doi}: MEDSL has published V{found[0]}.{found[1]} but the contract cites V{cited[0]}.{cited[1]}. "
-            "Review the new version, then update source.attribution to its Dataverse citation and bump the contract version."
+            "Review the new version, then update the file as data/sources/medsl/README.md describes."
         )
-    return latest
 
 
-def find_file(latest: dict[str, Any], doi: str, filename: str) -> dict[str, Any]:
-    for item in latest.get("files") or []:
-        datafile = item.get("dataFile") or {}
-        if filename in (datafile.get("originalFileName"), datafile.get("filename")):
-            if item.get("restricted") or datafile.get("restricted"):
-                raise RuntimeError(f"{doi}: {filename} is restricted")
-            return datafile
-    names = sorted((i.get("dataFile") or {}).get("filename", "?") for i in latest.get("files") or [])
-    raise RuntimeError(f"{doi}: no file named {filename} in V{latest.get('versionNumber')}.{latest.get('versionMinorNumber')} (files: {names})")
-
-
-def resolve_file(meta: dict[str, Any], doi: str, filename: str, attribution: str) -> int:
-    """The id of `filename` in the latest released version, which must be the version the contract cites."""
-    latest = latest_version(meta, doi, attribution)
-    if (meta.get("data") or {}).get("guestbookId") or latest.get("guestbookId"):
-        raise RuntimeError(f"{doi}: the dataset now requires a guestbook response, so it can't be downloaded automatically")
-    return int(find_file(latest, doi, filename)["id"])
-
-
-def check_local_copy(meta: dict[str, Any], doi: str, filename: str, attribution: str, body: bytes) -> None:
-    """A hand-downloaded file must be exactly `filename` of the cited version, which must still be the latest.
-
-    Dataverse's metadata API needs no guestbook response, so each run can confirm this and notice a new
-    version, which a person then downloads."""
-    datafile = find_file(latest_version(meta, doi, attribution), doi, filename)
-    expected = (datafile.get("checksum") or {}).get("value") if (datafile.get("checksum") or {}).get("type") == "MD5" else datafile.get("md5")
-    if not expected:
-        raise RuntimeError(f"{doi}: Dataverse lists no MD5 checksum for {filename}")
-    if hashlib.md5(body).hexdigest() != expected:
+def cited_copy(ctx, doi: str, filename: str, md5: str) -> bytes:
+    """The committed copy of `filename`, after checking that it is the cited version's file (`md5` is the
+    checksum Dataverse published for it) and that the cited version is still the latest."""
+    body = local_file(filename)
+    if hashlib.md5(body).hexdigest() != md5:
         raise RuntimeError(
-            f"{doi}: the copy in {local_dir()} doesn't match {filename} of the cited version (MD5 {expected}). "
+            f"{doi}: the copy in {local_dir()} doesn't match {filename} of the cited version (MD5 {md5}). "
             "Download it again, as data/sources/medsl/README.md describes."
         )
+    check_version(ctx, doi)
+    return body
 
 
 def local_dir() -> Path:
@@ -96,7 +67,7 @@ def local_dir() -> Path:
 
 
 def local_file(filename: str) -> bytes:
-    """A MEDSL file that Dataverse puts behind a guestbook, so a person downloads it into the repository."""
+    """A MEDSL file that a person downloaded from Dataverse into the repository."""
     path = local_dir() / filename
     if not path.is_file():
         raise FileNotFoundError(f"{path} is missing: download it by hand, as data/sources/medsl/README.md describes")

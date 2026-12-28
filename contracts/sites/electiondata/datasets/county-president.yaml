@@ -6,7 +6,7 @@ description: >-
   Presidential votes by county for every election from 2000 to 2024: one row per county per
   candidate, from the MIT Election Data + Science Lab.
 pipeline: datasites_election.medsl_county_president
-check_every: P7D                 # each run checks the committed copy against MEDSL's latest version
+check_every: P7D                 # each run asks DataCite whether MEDSL has published a newer version
 cadence: P4Y                     # new rows after each presidential election
 sla: P5Y                         # MEDSL added 2024 in February 2026
 source:

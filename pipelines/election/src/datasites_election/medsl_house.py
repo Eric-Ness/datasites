@@ -1,9 +1,8 @@
 """US House district returns, 1976-2024, from MEDSL's "U.S. House 1976-2024" (doi:10.7910/DVN/IG0UN2).
 
 Dataverse asks for a guestbook response before it serves this file, so a person downloads it into
-data/sources/medsl/ and collect() reads it from there (see that folder's README). Dataverse's metadata
-needs no guestbook, so collect() checks that copy's MD5 against the cited version and stops when MEDSL
-publishes a new one.
+data/sources/medsl/ and collect() reads it from there (see that folder's README). collect() checks that
+copy's MD5, and stops when DataCite lists a newer version than the contract cites.
 
 Source columns: year,state,state_po,state_fips,state_cen,state_ic,office,district,stage,runoff,special,
 candidate,party,writein,mode,candidatevotes,totalvotes,unofficial,version,fusion_ticket
@@ -32,8 +31,8 @@ from datasites_core import geo
 from . import medsl
 
 DOI = "doi:10.7910/DVN/IG0UN2"
-FILENAME = "1976-2024-house.csv"
-DATAVERSE_NAME = "1976-2024-house.tab"  # MEDSL uploaded the CSV under this name
+FILENAME = "1976-2024-house.csv"  # MEDSL uploaded the CSV as 1976-2024-house.tab
+MD5 = "a9566ac393913a1af343284e837c17bb"  # Dataverse's checksum for this file in the cited version
 SOURCE_COLUMNS = [
     "year", "state", "state_po", "state_fips", "state_cen", "state_ic", "office", "district", "stage", "runoff",
     "special", "candidate", "party", "writein", "mode", "candidatevotes", "totalvotes", "unofficial", "version",
@@ -45,10 +44,7 @@ WHAT = "MEDSL House"
 
 
 def collect(ctx) -> dict[str, bytes]:
-    body = medsl.local_file(FILENAME)
-    meta = ctx.get_json(medsl.dataset_api_url(), params={"persistentId": DOI})
-    medsl.check_local_copy(meta, DOI, DATAVERSE_NAME, ctx.contract.source.attribution, body)
-    return {"house": body}
+    return {"house": medsl.cited_copy(ctx, DOI, FILENAME, MD5)}
 
 
 def transform(raw: dict[str, bytes]) -> pl.DataFrame:

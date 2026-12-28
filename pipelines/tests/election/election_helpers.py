@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -59,3 +60,18 @@ class FakeContext:
 
     def get_json(self, url: str, **kwargs: Any) -> Any:
         return json.loads(self.get(url, **kwargs))
+
+
+def datacite_body(fixture: str, version: str | None = "cited") -> bytes:
+    """A DataCite record from fixtures/, optionally with another version number (None: the field is empty)."""
+    record = fixture_json(fixture)
+    if version != "cited":
+        record["data"]["attributes"]["version"] = version
+    return json.dumps(record).encode()
+
+
+def use_copy(monkeypatch: Any, folder: Path, module: Any, body: bytes) -> None:
+    """Makes `body` the committed copy that a MEDSL pipeline reads and expects."""
+    monkeypatch.setattr("datasites_election.medsl.local_dir", lambda: folder)
+    monkeypatch.setattr(module, "MD5", hashlib.md5(body).hexdigest())
+    (folder / module.FILENAME).write_bytes(body)

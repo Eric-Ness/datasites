@@ -1,5 +1,5 @@
 // Independent check of what `datasites run electiondata --target local` published.
-// For every dataset it downloads the original source again, re-derives facts with its own code (its own
+// For every dataset it reads the original source file (data/sources/medsl/), checks its version, re-derives facts with its own code (its own
 // CSV parser, no pipeline code) and compares them with the published files and with known certified results.
 //   node scripts/verify/election.mjs                      prints ELECTION VERIFIED ... when everything matches
 //   node scripts/verify/election.mjs --negative-control   corrupts one expected value; must fail with FAIL:
@@ -10,7 +10,7 @@ import { ROOT, check, localDataset, parseCsv } from "./lib.mjs";
 
 const NEGATIVE = process.argv.includes("--negative-control");
 const UA = "datasites-verify/1 (+mailto:hello@climatedata.dev)";
-const DATAVERSE = "https://dataverse.harvard.edu";
+const DATACITE = "https://api.datacite.org/dois";
 
 // Known results, from the states' certified canvasses (MEDSL's file must agree).
 const EXPECTED = {
@@ -41,12 +41,17 @@ if (NEGATIVE) EXPECTED.senate.az2024["RUBEN GALLEGO"] += 1; // a wrong expectati
 const md5 = (buf) => createHash("md5").update(buf).digest("hex");
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
+/** GET with three retries on 429 and 5xx: DataCite answers an occasional 503. */
 async function download(url) {
   let res;
-  try {
-    res = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(120_000) });
-  } catch (err) {
-    check(false, `could not fetch ${url}: ${err.message}`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(30_000) });
+    } catch (err) {
+      check(false, `could not fetch ${url}: ${err.message}`);
+    }
+    if (attempt === 3 || (res.status !== 429 && res.status < 500)) break;
+    await new Promise((resolve) => setTimeout(resolve, 2000 * 3 ** attempt));
   }
   check(res.ok, `${url} answered HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
@@ -66,25 +71,33 @@ function groupBy(items, keyOf) {
   return groups;
 }
 
+// --- MEDSL files -------------------------------------------------------------------------------------
+
+/**
+ * The hand-downloaded copy in data/sources/medsl/, after checking its MD5 (Dataverse's checksum for the cited
+ * version's file) and that DataCite still lists the cited version as the latest. Dataverse itself refuses scripts.
+ */
+async function medslFile(ds, doi, localName, expectedMd5, rawName) {
+  const { attributes } = JSON.parse((await download(`${DATACITE}/${doi}`)).toString("utf8")).data;
+  const rights = (attributes.rightsList ?? []).map((r) => r.rightsIdentifier?.toLowerCase());
+  check(rights.includes("cc0-1.0"), `${doi}: rights are ${JSON.stringify(attributes.rightsList)}, expected CC0-1.0`);
+  const [major, minor = "0"] = String(attributes.version).split(".");
+  check(
+    ds.doc.source.attribution.includes(`Harvard Dataverse, V${major},`) && minor === "0",
+    `published attribution cites another version than DataCite's ${attributes.version}: ${ds.doc.source.attribution}`,
+  );
+  const body = readFileSync(join(ROOT, "data", "sources", "medsl", localName));
+  check(md5(body) === expectedMd5, `data/sources/medsl/${localName}: md5 ${md5(body)}, expected ${expectedMd5}`);
+  const raw = ds.doc.source.raw.find((r) => r.name === rawName);
+  check(raw && raw.sha256 === sha256(body), "the published version was built from different bytes than data/sources/medsl/ holds (re-run the pipeline)");
+  return body;
+}
+
 // --- senate-results ----------------------------------------------------------------------------------
 
 async function verifySenate() {
   const ds = localDataset("electiondata", "senate-results");
-  const doi = "doi:10.7910/DVN/PEJ5QU";
-  const meta = JSON.parse((await download(`${DATAVERSE}/api/datasets/:persistentId/?persistentId=${doi}`)).toString("utf8"));
-  const latest = meta.data.latestVersion;
-  check(latest.versionState === "RELEASED", `${doi}: latest version is ${latest.versionState}`);
-  check(latest.license?.rightsIdentifier === "CC0-1.0", `${doi}: license is ${JSON.stringify(latest.license)}, expected CC0-1.0`);
-  check(
-    ds.doc.source.attribution.includes(`Harvard Dataverse, V${latest.versionNumber},`) && latest.versionMinorNumber === 0,
-    `published attribution cites another version than Dataverse's V${latest.versionNumber}.${latest.versionMinorNumber}: ${ds.doc.source.attribution}`,
-  );
-  const file = latest.files.find((f) => f.dataFile.originalFileName === "1976-2024-senate-state.csv");
-  check(file, `${doi}: no 1976-2024-senate-state.csv in V${latest.versionNumber}`);
-  const body = await download(`${DATAVERSE}/api/access/datafile/${file.dataFile.id}?format=original`);
-  check(md5(body) === file.dataFile.md5, `downloaded file's md5 ${md5(body)} != Dataverse's ${file.dataFile.md5}`);
-  const raw = ds.doc.source.raw.find((r) => r.name === "senate");
-  check(raw && raw.sha256 === sha256(body), "the published version was built from different bytes than the source serves now (re-run the pipeline)");
+  const body = await medslFile(ds, "10.7910/DVN/PEJ5QU", "1976-2024-senate-state.csv", "0f8b51cf0f77a2ef0bff992f7a64d1b4", "senate");
 
   const source = parseCsv(body.toString("utf8")).map((r) => ({
     ...r,
@@ -176,27 +189,6 @@ async function verifySenate() {
   return `senate-results ${ds.doc.version}: ${source.length} rows in ${sourceYears.size} years, ${checkedRaces} race totals, AZ/MD/WA 2024 certified figures, largest race CA 2024 (${want.totalvotes}), fusion total ${schumerTotal}`;
 }
 
-// --- MEDSL files behind Dataverse's guestbook --------------------------------------------------------
-
-/** The hand-downloaded copy in data/sources/medsl/, after checking it is byte for byte the cited version. */
-async function guestbookFile(ds, doi, localName, dataverseName, rawName) {
-  const meta = JSON.parse((await download(`${DATAVERSE}/api/datasets/:persistentId/?persistentId=${doi}`)).toString("utf8"));
-  const latest = meta.data.latestVersion;
-  check(latest.versionState === "RELEASED", `${doi}: latest version is ${latest.versionState}`);
-  check(latest.license?.rightsIdentifier === "CC0-1.0", `${doi}: license is ${JSON.stringify(latest.license)}, expected CC0-1.0`);
-  check(
-    ds.doc.source.attribution.includes(`Harvard Dataverse, V${latest.versionNumber},`) && latest.versionMinorNumber === 0,
-    `published attribution cites another version than Dataverse's V${latest.versionNumber}.${latest.versionMinorNumber}: ${ds.doc.source.attribution}`,
-  );
-  const file = latest.files.find((f) => f.dataFile.filename === dataverseName || f.dataFile.originalFileName === dataverseName);
-  check(file, `${doi}: no ${dataverseName} in V${latest.versionNumber}`);
-  const body = readFileSync(join(ROOT, "data", "sources", "medsl", localName));
-  check(md5(body) === file.dataFile.md5, `data/sources/medsl/${localName}: md5 ${md5(body)} != Dataverse's ${file.dataFile.md5}`);
-  const raw = ds.doc.source.raw.find((r) => r.name === rawName);
-  check(raw && raw.sha256 === sha256(body), "the published version was built from different bytes than data/sources/medsl/ holds (re-run the pipeline)");
-  return body;
-}
-
 function publishedRows(ds) {
   const rows = [];
   for (const path of ds.paths().filter((p) => /^table\/\d{4}\.json$/.test(p))) rows.push(...ds.json(path).rows);
@@ -207,7 +199,7 @@ function publishedRows(ds) {
 
 async function verifyCountyPresident() {
   const ds = localDataset("electiondata", "county-president");
-  const body = await guestbookFile(ds, "doi:10.7910/DVN/VOQCHQ", "countypres_2000-2024.csv", "countypres_2000-2024.csv", "countypres");
+  const body = await medslFile(ds, "10.7910/DVN/VOQCHQ", "countypres_2000-2024.csv", "bd6661282936006b4ef4f5ee71418f3e", "countypres");
   const notCandidates = new Set(["TOTAL VOTES CAST", "UNDERVOTES", "OVERVOTES", "SPOILED"]);
   const source = parseCsv(body.toString("utf8")).filter((r) => !notCandidates.has(r.candidate));
   check(source.length > 80000, `source has only ${source.length} candidate rows`);
@@ -268,7 +260,7 @@ async function verifyCountyPresident() {
 
 async function verifyHouse() {
   const ds = localDataset("electiondata", "house-results");
-  const body = await guestbookFile(ds, "doi:10.7910/DVN/IG0UN2", "1976-2024-house.csv", "1976-2024-house.tab", "house");
+  const body = await medslFile(ds, "10.7910/DVN/IG0UN2", "1976-2024-house.csv", "a9566ac393913a1af343284e837c17bb", "house");
   const source = parseCsv(body.toString("utf8")).map((r) => ({ ...r, votes: count(r.candidatevotes), total: count(r.totalvotes) }));
   check(source.length > 33000, `source has only ${source.length} rows`);
   const published = publishedRows(ds);

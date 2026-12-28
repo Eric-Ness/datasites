@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-import json
 from datetime import datetime, timezone
 
 import polars as pl
 import pytest
-from election_helpers import FakeContext, fixture_bytes, fixture_json
+from election_helpers import FakeContext, datacite_body, fixture_bytes, use_copy
 
 from datasites_core import fetch, publish
 from datasites_core.contracts import load_contract
@@ -19,8 +18,8 @@ from datasites_core.validate import validate_table
 from datasites_election import medsl, medsl_county_president
 
 FIXTURE = "medsl_countypres_excerpt.csv"
-META = "dataverse_countypres_metadata.json"
-META_KEY = "https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/VOQCHQ"
+META = "datacite_countypres.json"
+META_KEY = "https://api.datacite.org/dois/10.7910/DVN/VOQCHQ"
 NOW = datetime(2026, 10, 26, 15, 37, tzinfo=timezone.utc)
 
 
@@ -41,15 +40,6 @@ def county(table, year, state, name):
 
 def for_excerpt(contract):
     return dataclasses.replace(contract, checks=dataclasses.replace(contract.checks, min_rows=50, max_null_fraction={}))
-
-
-def excerpt_meta() -> dict:
-    """The real V20 metadata, with the data file's MD5 swapped for the excerpt's."""
-    meta = fixture_json(META)
-    for item in meta["data"]["latestVersion"]["files"]:
-        if item["dataFile"].get("originalFileName") == medsl_county_president.FILENAME:
-            item["dataFile"]["md5"] = hashlib.md5(fixture_bytes(FIXTURE)).hexdigest()
-    return meta
 
 
 def test_shape_matches_contract_and_validates(contract, table):
@@ -156,28 +146,32 @@ def test_changed_columns_or_codes_stop_the_run():
         medsl_county_president.transform({"countypres": body.replace(b'"REPUBLICAN",11562,89831', b'"REPUBLICAN",11563,89831', 1)})
 
 
-def test_collect_checks_the_copy_against_the_cited_version(contract, tmp_path, monkeypatch):
-    monkeypatch.setattr(medsl, "local_dir", lambda: tmp_path)
-    (tmp_path / medsl_county_president.FILENAME).write_bytes(fixture_bytes(FIXTURE))
-    ctx = FakeContext(contract, {META_KEY: json.dumps(excerpt_meta()).encode()})
-    assert medsl_county_president.collect(ctx) == {"countypres": fixture_bytes(FIXTURE)}
-    # The real V20 checksum doesn't match the excerpt: a stale or damaged copy stops the run.
-    ctx = FakeContext(contract, {META_KEY: json.dumps(fixture_json(META)).encode()})
-    with pytest.raises(RuntimeError, match="doesn't match countypres_2000-2024.csv"):
+def test_collect_checks_the_copy_and_the_cited_version(contract, tmp_path, monkeypatch):
+    body = fixture_bytes(FIXTURE)
+    use_copy(monkeypatch, tmp_path, medsl_county_president, body)
+    ctx = FakeContext(contract, {META_KEY: datacite_body(META)})
+    assert medsl_county_president.collect(ctx) == {"countypres": body}
+    assert ctx.requests == [META_KEY]  # DataCite only; Dataverse refuses automated clients
+    for listed, found in (("21.0", "V21.0"), ("20.1", "V20.1")):
+        with pytest.raises(RuntimeError, match=f"published {found} but the contract cites V20.0"):
+            medsl_county_president.collect(FakeContext(contract, {META_KEY: datacite_body(META, listed)}))
+    with pytest.raises(RuntimeError, match="lists no version number"):
+        medsl_county_president.collect(FakeContext(contract, {META_KEY: datacite_body(META, None)}))
+    (tmp_path / medsl_county_president.FILENAME).write_bytes(body[:-1])  # a damaged copy stops the run
+    with pytest.raises(RuntimeError, match=f"doesn't match {medsl_county_president.FILENAME}"):
         medsl_county_president.collect(ctx)
-    meta = excerpt_meta()
-    meta["data"]["latestVersion"]["versionNumber"] = 21
-    with pytest.raises(RuntimeError, match="published V21.0 but the contract cites V20.0"):
-        medsl_county_president.collect(FakeContext(contract, {META_KEY: json.dumps(meta).encode()}))
     (tmp_path / medsl_county_president.FILENAME).unlink()
     with pytest.raises(FileNotFoundError, match="download it by hand"):
         medsl_county_president.collect(ctx)
 
 
+def test_the_committed_copy_is_the_cited_file():
+    assert hashlib.md5(medsl.local_file(medsl_county_president.FILENAME)).hexdigest() == medsl_county_president.MD5
+
+
 def test_end_to_end_publish(contract, store, tmp_path, monkeypatch):
-    monkeypatch.setattr(medsl, "local_dir", lambda: tmp_path)
-    (tmp_path / medsl_county_president.FILENAME).write_bytes(fixture_bytes(FIXTURE))
-    meta = json.dumps(excerpt_meta()).encode()
+    use_copy(monkeypatch, tmp_path, medsl_county_president, fixture_bytes(FIXTURE))
+    meta = datacite_body(META)
     monkeypatch.setattr(fetch.CollectContext, "get", lambda self, url, **kw: meta)
     first = publish.run_dataset(for_excerpt(contract), store, now=NOW)
     assert first.outcome == "published", first.report.as_dict()
