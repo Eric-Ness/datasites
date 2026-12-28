@@ -1,5 +1,9 @@
 """US Senate statewide returns, 1976-2024, from MEDSL's "U.S. Senate statewide 1976-2024" (doi:10.7910/DVN/PEJ5QU).
 
+Dataverse refuses automated clients, so a person downloads this file into data/sources/medsl/ and
+collect() reads it from there (see that folder's README). collect() checks that copy's MD5, and stops
+when DataCite lists a newer version than the contract cites.
+
 Source columns: year,state,state_po,state_fips,state_cen,state_ic,office,district,stage,special,candidate,
 party_detailed,writein,mode,candidatevotes,totalvotes,unofficial,version,party_simplified
 
@@ -29,6 +33,7 @@ from . import medsl
 
 DOI = "doi:10.7910/DVN/PEJ5QU"
 FILENAME = "1976-2024-senate-state.csv"
+MD5 = "0f8b51cf0f77a2ef0bff992f7a64d1b4"  # Dataverse's checksum for this file in the cited version
 SOURCE_COLUMNS = [
     "year", "state", "state_po", "state_fips", "state_cen", "state_ic", "office", "district", "stage", "special",
     "candidate", "party_detailed", "writein", "mode", "candidatevotes", "totalvotes", "unofficial", "version",
@@ -40,11 +45,8 @@ FLAGS = {"true", "false"}
 WHAT = "MEDSL Senate"
 
 
-def resources(ctx) -> dict[str, str]:
-    """One small metadata request finds the data file of the version the contract cites."""
-    meta = ctx.get_json(medsl.dataset_api_url(), params={"persistentId": DOI})
-    file_id = medsl.resolve_file(meta, DOI, FILENAME, ctx.contract.source.attribution)
-    return {"senate": medsl.access_url(file_id)}
+def collect(ctx) -> dict[str, bytes]:
+    return {"senate": medsl.cited_copy(ctx, DOI, FILENAME, MD5)}
 
 
 def transform(raw: dict[str, bytes]) -> pl.DataFrame:

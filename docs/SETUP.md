@@ -192,7 +192,7 @@ Every dataset works without these except the ones named. Until a dataset's crede
 | Space-Track account (free; one per person, never shared) | satellitedata `gp-current` | Register at https://www.space-track.org, then `gh secret set SPACETRACK_USERNAME --env production` and `gh secret set SPACETRACK_PASSWORD --env production` |
 | api.data.gov key for the FBI Crime Data Explorer | justicedata `crime-monthly` | The USGS key below is an api.data.gov key and works for the FBI API too; ingest-justice uses it unless a separate `DATA_GOV_API_KEY` secret is set (`gh secret set DATA_GOV_API_KEY --env production`) |
 | USGS Water Data API key (free; needed while the repo is private) | waterdata `stream-gages`, `streamflow-daily` | Works without it, but the anonymous rate limit can stretch a daily run to an hour of Actions minutes (see section 3). It is an api.data.gov key: sign up at https://api.data.gov/signup/, then `gh secret set USGS_WATERDATA_API_KEY --env production` |
-| MIT Election Lab files | electiondata `county-president`, `house-results` | Done 2026-10-26: V20 and V15 are committed in `data/sources/medsl/`. When MEDSL publishes a new version the weekly run stops with an error; download the files again in your browser (Dataverse guestbook) as that folder's README describes |
+| MIT Election Lab files | electiondata `county-president`, `house-results`, `senate-results` | Done 2026-10-26 (Senate 2026-12-28): V20, V15 and V8 are committed in `data/sources/medsl/`. When MEDSL publishes a new version the weekly run stops with an error; download the files again in your browser (Dataverse guestbook) as that folder's README describes |
 
 **API keys and billing (Phases 3 and 6):**
 

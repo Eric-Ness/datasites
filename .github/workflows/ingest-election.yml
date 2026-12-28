@@ -5,6 +5,9 @@ name: ingest-election
 # certified 2026 results datasets (check_every P1D during the November-December canvass) be added
 # without changing this schedule. roll-calls (congressional roll-call votes; check_every PT20H) runs every day: a few
 # dozen requests for the newest votes, plus up to 25 minutes of older ones until its history since 1989 is in.
+# --alert-after 2: a source that is down for one run (DataCite, which the MEDSL datasets ask for their latest version,
+# answered 503 once on 2026-12-28) keeps its last version without failing the job; the second miss in a row does. Other
+# errors fail it at once.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 
@@ -61,6 +64,7 @@ jobs:
           uv run --frozen datasites run "${{ inputs.dataset || 'electiondata' }}"
           --target "${{ inputs.target || 'production' }}"
           ${{ inputs.force && '--force' || '' }}
+          --alert-after 2
           --summary "$GITHUB_STEP_SUMMARY"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''

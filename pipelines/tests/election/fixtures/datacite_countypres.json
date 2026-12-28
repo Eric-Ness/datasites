@@ -1,0 +1,47 @@
+# https://api.datacite.org/dois/10.7910/DVN/VOQCHQ, fetched 2026-12-28; attributes the pipeline does not read are cut.
+{
+ "data": {
+  "id": "10.7910/dvn/voqchq",
+  "type": "dois",
+  "attributes": {
+   "doi": "10.7910/dvn/voqchq",
+   "publisher": "Harvard Dataverse",
+   "publicationYear": 2018,
+   "dates": [
+    {
+     "date": "2025-07-12",
+     "dateType": "Submitted"
+    },
+    {
+     "date": "2018-10-11",
+     "dateType": "Available"
+    },
+    {
+     "date": "2026-02-25",
+     "dateType": "Updated"
+    },
+    {
+     "date": "2018",
+     "dateType": "Issued"
+    }
+   ],
+   "version": "20.0",
+   "rightsList": [
+    {
+     "rightsUri": "info:eu-repo/semantics/openAccess"
+    },
+    {
+     "lang": "en",
+     "rights": "Creative Commons Zero v1.0 Universal",
+     "rightsUri": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+     "schemeUri": "https://spdx.org/licenses/",
+     "rightsIdentifier": "cc0-1.0",
+     "rightsIdentifierScheme": "SPDX"
+    }
+   ],
+   "url": "https://dataverse.harvard.edu/citation?persistentId=doi:10.7910/DVN/VOQCHQ",
+   "state": "findable",
+   "updated": "2026-02-25T19:00:33.000Z"
+  }
+ }
+}

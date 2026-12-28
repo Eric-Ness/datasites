@@ -3,25 +3,23 @@
 from __future__ import annotations
 
 import dataclasses
-import json
+import hashlib
 from datetime import datetime, timezone
 
 import polars as pl
 import pytest
-from election_helpers import FakeContext, fixture_bytes, fixture_json
+from election_helpers import FakeContext, datacite_body, fixture_bytes, use_copy
 
 from datasites_core import fetch, publish
 from datasites_core.contracts import load_contract
-from datasites_core.fetch import Fetched
 from datasites_core.layout import manifest_key, version_key
 from datasites_core.store import get_json
 from datasites_core.validate import validate_table
 from datasites_election import medsl, medsl_senate
 
 FIXTURE = "medsl_senate_excerpt.csv"
-META = "dataverse_senate_metadata.json"
-DATA_URL = "https://dataverse.harvard.edu/api/access/datafile/13887039?format=original"
-META_KEY = "https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/PEJ5QU"
+META = "datacite_senate.json"
+META_KEY = "https://api.datacite.org/dois/10.7910/DVN/PEJ5QU"
 NOW = datetime(2026, 10, 24, 15, 37, tzinfo=timezone.utc)
 
 
@@ -154,51 +152,40 @@ def test_changed_columns_or_codes_stop_the_run():
         medsl_senate.transform({"senate": body.replace(b",20210114,", b",2021-01-14,", 1)})
 
 
-def test_resources_downloads_the_cited_version(senate_contract):
-    ctx = FakeContext(senate_contract, {META_KEY: json.dumps(fixture_json(META)).encode()})
-    assert medsl_senate.resources(ctx) == {"senate": DATA_URL}
-    assert ctx.requests == [META_KEY]
+def test_collect_checks_the_copy_and_the_cited_version(senate_contract, tmp_path, monkeypatch):
+    body = fixture_bytes(FIXTURE)
+    use_copy(monkeypatch, tmp_path, medsl_senate, body)
+    ctx = FakeContext(senate_contract, {META_KEY: datacite_body(META)})
+    assert medsl_senate.collect(ctx) == {"senate": body}
+    assert ctx.requests == [META_KEY]  # DataCite only; Dataverse refuses automated clients
+    for listed, found in (("9.0", "V9.0"), ("8.1", "V8.1")):
+        with pytest.raises(RuntimeError, match=f"published {found} but the contract cites V8.0"):
+            medsl_senate.collect(FakeContext(senate_contract, {META_KEY: datacite_body(META, listed)}))
+    with pytest.raises(RuntimeError, match="lists no version number"):
+        medsl_senate.collect(FakeContext(senate_contract, {META_KEY: datacite_body(META, None)}))
+    (tmp_path / medsl_senate.FILENAME).write_bytes(body[:-1])  # a damaged copy stops the run
+    with pytest.raises(RuntimeError, match=f"doesn't match {medsl_senate.FILENAME}"):
+        medsl_senate.collect(ctx)
+    (tmp_path / medsl_senate.FILENAME).unlink()
+    with pytest.raises(FileNotFoundError, match="download it by hand"):
+        medsl_senate.collect(ctx)
 
 
-def test_a_new_medsl_version_stops_the_run_until_reviewed(senate_contract):
-    meta = fixture_json(META)
-    meta["data"]["latestVersion"]["versionNumber"] = 9
-    with pytest.raises(RuntimeError, match="published V9.0 but the contract cites V8.0"):
-        medsl_senate.resources(FakeContext(senate_contract, {META_KEY: json.dumps(meta).encode()}))
+def test_the_committed_copy_is_the_cited_file():
+    assert hashlib.md5(medsl.local_file(medsl_senate.FILENAME)).hexdigest() == medsl_senate.MD5
 
 
-def test_guestbook_datasets_are_refused():
-    """The county presidential dataset (and the House one) put downloads behind a guestbook form."""
-    meta = fixture_json("dataverse_countypres_metadata.json")
-    citation = 'MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024", Harvard Dataverse, V20'
-    with pytest.raises(RuntimeError, match="guestbook"):
-        medsl.resolve_file(meta, "doi:10.7910/DVN/VOQCHQ", "countypres_2000-2024.csv", citation)
-
-
-class Upstream:
-    def __init__(self, body: bytes):
-        self.body = body
-        self.requests = []
-
-    def __call__(self, url, etag, last_modified):
-        assert url == DATA_URL
-        self.requests.append(etag)
-        tag = f'"{hash(self.body) & 0xFFFFFFFF:x}"'
-        if etag == tag:
-            return Fetched(url, 304, None, etag, last_modified)
-        return Fetched(url, 200, self.body, tag, "Mon, 11 May 2026 16:09:14 GMT")
-
-
-def run(contract, store, upstream, monkeypatch, at=NOW):
-    meta = json.dumps(fixture_json(META)).encode()
+def run(contract, store, folder, body, monkeypatch, at=NOW):
+    use_copy(monkeypatch, folder, medsl_senate, body)
+    meta = datacite_body(META)
     monkeypatch.setattr(fetch.CollectContext, "get", lambda self, url, **kw: meta)
-    return publish.run_dataset(contract, store, fetcher=upstream, now=at)
+    return publish.run_dataset(contract, store, now=at)
 
 
-def test_end_to_end_publish_then_unchanged_then_blocked(senate_contract, store, monkeypatch):
+def test_end_to_end_publish_then_unchanged_then_blocked(senate_contract, store, tmp_path, monkeypatch):
     lenient = for_excerpt(senate_contract)
-    upstream = Upstream(fixture_bytes(FIXTURE))
-    first = run(lenient, store, upstream, monkeypatch)
+    body = fixture_bytes(FIXTURE)
+    first = run(lenient, store, tmp_path, body, monkeypatch)
     assert first.outcome == "published", first.report.as_dict()
     doc, _ = get_json(store, version_key("electiondata", "senate-results", first.version))
     assert doc["coverage"] == {"start": "1976", "end": "2024"}
@@ -208,13 +195,12 @@ def test_end_to_end_publish_then_unchanged_then_blocked(senate_contract, store, 
     assert years[:3] == ["table/1976.json", "table/1978.json", "table/1992.json"] and "table/all.json" in years
     assert doc["files"]["table/2024.json"]["rows"] == 3 + 4 + 4 + 6 + 3
 
-    second = run(lenient, store, upstream, monkeypatch, at=NOW.replace(day=31))
-    assert second.outcome == "unchanged" and upstream.requests[-1] is not None
+    second = run(lenient, store, tmp_path, body, monkeypatch, at=NOW.replace(day=31))
+    assert second.outcome == "unchanged"
 
-    # A download cut off part way: the row count falls far below the published version, so it is quarantined.
-    lines = upstream.body.split(b"\n")
-    upstream.body = b"\n".join(lines[:20]) + b"\n"
-    third = run(lenient, store, upstream, monkeypatch, at=NOW.replace(month=11, day=7))
+    # A copy cut off part way: the row count falls far below the published version, so it is quarantined.
+    short = b"\n".join(body.split(b"\n")[:20]) + b"\n"
+    third = run(lenient, store, tmp_path, short, monkeypatch, at=NOW.replace(month=11, day=7))
     assert third.outcome == "blocked"
     assert any("row count fell" in e for e in third.report.errors)
     manifest, _ = get_json(store, manifest_key("electiondata", "senate-results"))

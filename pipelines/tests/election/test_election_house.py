@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-import json
 from datetime import datetime, timezone
 
 import polars as pl
 import pytest
-from election_helpers import FakeContext, fixture_bytes, fixture_json
+from election_helpers import FakeContext, datacite_body, fixture_bytes, use_copy
 
 from datasites_core import fetch, publish
 from datasites_core.contracts import load_contract
@@ -19,8 +18,8 @@ from datasites_core.validate import validate_table
 from datasites_election import medsl, medsl_house
 
 FIXTURE = "medsl_house_excerpt.csv"
-META = "dataverse_house_metadata.json"
-META_KEY = "https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/IG0UN2"
+META = "datacite_house.json"
+META_KEY = "https://api.datacite.org/dois/10.7910/DVN/IG0UN2"
 NOW = datetime(2026, 10, 26, 15, 37, tzinfo=timezone.utc)
 
 
@@ -46,15 +45,6 @@ def race(table, year, state, district, stage="GEN", special=False):
 
 def for_excerpt(contract):
     return dataclasses.replace(contract, checks=dataclasses.replace(contract.checks, min_rows=20, max_null_fraction={}))
-
-
-def excerpt_meta() -> dict:
-    """The real V15 metadata, with the data file's MD5 swapped for the excerpt's."""
-    meta = fixture_json(META)
-    for item in meta["data"]["latestVersion"]["files"]:
-        if item["dataFile"]["filename"] == medsl_house.DATAVERSE_NAME:
-            item["dataFile"]["md5"] = hashlib.md5(fixture_bytes(FIXTURE)).hexdigest()
-    return meta
 
 
 def test_shape_matches_contract_and_validates(contract, table):
@@ -125,19 +115,32 @@ def test_changed_columns_or_codes_stop_the_run():
         medsl_house.transform({"house": body.replace(b",139231,281371,", b",-139231,281371,", 1)})
 
 
-def test_collect_checks_the_copy_against_the_cited_version(contract, tmp_path, monkeypatch):
-    monkeypatch.setattr(medsl, "local_dir", lambda: tmp_path)
-    (tmp_path / medsl_house.FILENAME).write_bytes(fixture_bytes(FIXTURE))
-    ctx = FakeContext(contract, {META_KEY: json.dumps(excerpt_meta()).encode()})
-    assert medsl_house.collect(ctx) == {"house": fixture_bytes(FIXTURE)}
-    with pytest.raises(RuntimeError, match="doesn't match 1976-2024-house.tab"):
-        medsl_house.collect(FakeContext(contract, {META_KEY: json.dumps(fixture_json(META)).encode()}))
+def test_collect_checks_the_copy_and_the_cited_version(contract, tmp_path, monkeypatch):
+    body = fixture_bytes(FIXTURE)
+    use_copy(monkeypatch, tmp_path, medsl_house, body)
+    ctx = FakeContext(contract, {META_KEY: datacite_body(META)})
+    assert medsl_house.collect(ctx) == {"house": body}
+    assert ctx.requests == [META_KEY]  # DataCite only; Dataverse refuses automated clients
+    for listed, found in (("16.0", "V16.0"), ("15.1", "V15.1")):
+        with pytest.raises(RuntimeError, match=f"published {found} but the contract cites V15.0"):
+            medsl_house.collect(FakeContext(contract, {META_KEY: datacite_body(META, listed)}))
+    with pytest.raises(RuntimeError, match="lists no version number"):
+        medsl_house.collect(FakeContext(contract, {META_KEY: datacite_body(META, None)}))
+    (tmp_path / medsl_house.FILENAME).write_bytes(body[:-1])  # a damaged copy stops the run
+    with pytest.raises(RuntimeError, match=f"doesn't match {medsl_house.FILENAME}"):
+        medsl_house.collect(ctx)
+    (tmp_path / medsl_house.FILENAME).unlink()
+    with pytest.raises(FileNotFoundError, match="download it by hand"):
+        medsl_house.collect(ctx)
+
+
+def test_the_committed_copy_is_the_cited_file():
+    assert hashlib.md5(medsl.local_file(medsl_house.FILENAME)).hexdigest() == medsl_house.MD5
 
 
 def test_end_to_end_publish(contract, store, tmp_path, monkeypatch):
-    monkeypatch.setattr(medsl, "local_dir", lambda: tmp_path)
-    (tmp_path / medsl_house.FILENAME).write_bytes(fixture_bytes(FIXTURE))
-    meta = json.dumps(excerpt_meta()).encode()
+    use_copy(monkeypatch, tmp_path, medsl_house, fixture_bytes(FIXTURE))
+    meta = datacite_body(META)
     monkeypatch.setattr(fetch.CollectContext, "get", lambda self, url, **kw: meta)
     first = publish.run_dataset(for_excerpt(contract), store, now=NOW)
     assert first.outcome == "published", first.report.as_dict()
