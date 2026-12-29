@@ -158,3 +158,48 @@ def test_statewide_office_in_only_some_counties_is_rejected():
     files["05"] = b"\n".join(ln for ln in files["05"].split(b"\n") if not ln.startswith(b'"Comptroller"'))
     with pytest.raises(ValueError, match="'Comptroller' appears in only 23 county files"):
         build(files, certified_2026.Release("MD", election_date="2022-11-08"))
+
+
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        (b'"Office Name"', b'"Contest"', "MD county file 01: columns changed"),
+        (
+            b'"U.S. Senator"',
+            b'"U.S. Senator (Special)"',
+            "unrecognized federal contest",
+        ),
+    ],
+)
+def test_changed_files_are_rejected(old, new, message):
+    files = md_files(FIXTURE_2024)
+    assert old in files["05"]
+    files = {nn: body.replace(old, new) for nn, body in files.items()}
+    with pytest.raises(ValueError, match=message):
+        MD.parse(files)
+
+
+def edited_senate_cell(column, value):
+    files = md_files(FIXTURE_2024)
+    lines = files["05"].split(b"\n")
+    header = [c.strip().strip(b'"').decode() for c in lines[0].split(b",")]
+    row = next(
+        i
+        for i, ln in enumerate(lines)
+        if ln.startswith(b'"U.S. Senator","","Angela Alsobrooks"')
+    )
+    cells = lines[row].split(b",")
+    cells[next(i for i, h in enumerate(header) if h.endswith(column))] = (
+        b'"' + value + b'"'
+    )
+    files["05"] = b"\n".join([*lines[:row], b",".join(cells), *lines[row + 1 :]])
+    return files
+
+
+def test_against_votes_and_odd_flags_are_rejected():
+    with pytest.raises(ValueError, match="'Against' votes in a candidate contest"):
+        MD.parse(edited_senate_cell("Against", b"3"))
+    with pytest.raises(ValueError, match="unexpected Write-In\\? values \\['X'\\]"):
+        MD.parse(edited_senate_cell("Write-In?", b"X"))
+    with pytest.raises(ValueError, match="unexpected file '99'"):
+        MD.parse({**md_files(FIXTURE_2024), "99": b""})

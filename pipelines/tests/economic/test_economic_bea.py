@@ -88,3 +88,13 @@ def test_validation_blocks_a_partial_table():
     table = bea_cainc1.transform({"cainc1": only_line3})
     report = validate(contract("bea-county-income", min_rows=None), table.drop("location_name"), None)
     assert report.errors == ["personal_income: 100.0% null, limit 5.0%", "population: 100.0% null, limit 5.0%"]
+
+
+def test_a_csv_without_its_columns_is_refused():
+    body = fixture(EXCERPT)
+    with pytest.raises(ValueError, match="columns \\['LineCode'\\] not found"):
+        bea_cainc1.read_table(zipped(body.replace(b"LineCode", b"Line", 1)))
+    with pytest.raises(ValueError, match="no year columns"):
+        bea_cainc1.read_table(
+            zipped(body.replace(b"2023", b"Y23", 1).replace(b"2024", b"Y24", 1))
+        )

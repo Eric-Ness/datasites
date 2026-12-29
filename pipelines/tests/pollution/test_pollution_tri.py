@@ -353,3 +353,29 @@ def test_output_passes_the_contract(source):
     )
     report = validate(excerpt, tri.transform(tri.collect(FakeContext())), None)
     assert report.status == "pass", report.as_dict()
+
+
+def test_more_broken_files_are_rejected(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="two files for 2010"):
+        tri.year_links(PAGE + '<a href="/other/us_2010.zip">')
+    path = tmp_path / "other.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("readme.txt", "x")
+    with pytest.raises(ValueError, match="expected one file 1a"):
+        tri.read_zip(path, "2024", "u", "m", tmp_path)
+    dioxin = next(r for r in REPORTS if r[4] == "Dioxin")
+    with pytest.raises(ValueError, match="dioxins not in grams"):
+        read(tmp_path, [*REPORTS, (*dioxin[:5], "Pounds", *dioxin[6:])])
+
+
+def test_parts_that_do_not_add_up_to_the_total_are_rejected(tmp_path):
+    text = _text(tmp_path, "2024").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    at = NAMES.index("221. TOTAL ON-SITE RELEASES")
+    cells = lines[1].split("\t")
+    cells[at] = str(float(cells[at]) + 50)
+    lines[1] = "\t".join(cells)
+    path = tmp_path / "edited.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="don't add up"):
+        tri.aggregate(path, "2024", "u", "m")

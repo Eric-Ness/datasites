@@ -213,3 +213,74 @@ def test_resources_name_the_newest_archived_file_of_each_state():
     assert list(wqp_measures.resources(ctx)) == ["wqp-measures-10"]
     with pytest.raises(ValueError, match="no sites files"):
         wqp_sites.resources(LedgerCtx({}))
+
+
+def test_archived_zips_of_another_shape_fail(tmp_path):
+    two = tmp_path / "two.zip"
+    with zipfile.ZipFile(two, "w") as z:
+        z.writestr("a.csv", "x\n")
+        z.writestr("b.csv", "x\n")
+    with pytest.raises(ValueError, match="found 2"):
+        wqp_reduce.read_zip(two)
+    short = tmp_path / "short.zip"
+    with zipfile.ZipFile(short, "w") as z:
+        z.writestr("a.csv", ",".join(wqp_reduce.COLUMNS[1:]) + "\n")
+    with pytest.raises(ValueError, match="are missing"):
+        wqp_reduce.read_zip(short)
+
+
+def test_a_state_with_no_results_gives_empty_tables():
+    assert wqp_reduce.combine_sites([]).is_empty()
+    assert dict(wqp_reduce.summarize_measures(pl.DataFrame()).schema) == dict(
+        wqp_reduce.MEASURE_SCHEMA
+    )
+
+
+def test_the_reducer_covers_every_archived_state(tmp_path, monkeypatch, capsys):
+    archive(tmp_path, "24", {("2020-01-01", "2020-12-31"): [result()]})
+    archive(tmp_path, "10", {("2020-01-01", "2020-12-31"): [result(), result()]})
+    assert wqp_reduce.states(tmp_path) == ["10", "24"]
+
+    class InProcess:  # the real pool starts new processes, which would not see this test's measures
+        def __init__(self, workers):
+            assert workers == 4
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+        def map(self, fn, *args):
+            return map(fn, *args)
+
+    monkeypatch.setattr(wqp_reduce, "ProcessPoolExecutor", InProcess)
+    assert wqp_reduce.main(["--src", str(tmp_path)]) == 0
+    assert (
+        len(capsys.readouterr().out.splitlines()) == 4
+    )  # sites and measures for each state
+    assert wqp_reduce.main(["--src", str(tmp_path), "--states", "24"]) == 0
+    assert "from 1 results" in capsys.readouterr().out
+
+
+def test_missing_or_unknown_archives_are_named():
+    class Ctx:
+        def archive_ledger(self, dataset):
+            return (
+                []
+                if dataset == wqp.STATIONS
+                else [
+                    {"name": "s-10.parquet", "url": "u", "kind": "sites", "sha256": "a"}
+                ]
+            )
+
+    with pytest.raises(ValueError, match="run datasites_water.wqp_reduce"):
+        wqp.resources(Ctx(), "measures", stations=False)
+    with pytest.raises(ValueError, match=f"archive/{wqp.STATIONS}/ is empty"):
+        wqp.resources(Ctx(), "sites", stations=True)
+    with pytest.raises(ValueError, match="state 98 is not in the registry"):
+        wqp.read_parquets({"sites-98": b""}, "sites-")
+    with pytest.raises(ValueError, match="no sites- files"):
+        wqp.read_parquets({}, "sites-")
+    with pytest.raises(ValueError, match="no station files"):
+        wqp.read_stations({})

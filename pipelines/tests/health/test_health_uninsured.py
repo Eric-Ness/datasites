@@ -97,3 +97,57 @@ def test_end_to_end_publish(store, monkeypatch):
     assert doc["coverage"] == {"start": "2013", "end": "2024"}
     assert "under-65/us-county-06037.json" in doc["files"]
     assert publish.run_dataset(contract, store, fetcher=fetcher, now=NOW.replace(day=13)).outcome == "unchanged"
+
+
+def test_more_changed_files_stop_the_run():
+    with pytest.raises(ValueError, match="expected yearly files from 2008"):
+        pipeline.resources(
+            type("Ctx", (), {"get": lambda self, url, **_: b"sahie-2009-csv.zip"})()
+        )
+    with pytest.raises(ValueError, match="expected sahie_2023.csv in the zip"):
+        pipeline.read_year(sahie(2024), 2023)
+    with pytest.raises(ValueError, match="no yearly files"):
+        pipeline.transform({"listing": b""})
+
+
+@pytest.mark.parametrize(
+    "column, value, message",
+    [
+        ("version", "Draft", "unexpected versions"),
+        ("statefips", "1", "unexpected FIPS codes"),
+        ("statefips", "98", "state codes not in the registry"),
+        (None, None, "rows repeat a series, place and year"),
+    ],
+)
+def test_rows_that_look_wrong_stop_the_run(column, value, message):
+    """Changes the first published state row (all ages, races, sexes and incomes), or repeats it."""
+
+    def edit(text):
+        lines = text.splitlines()
+        at = next(i for i, line in enumerate(lines) if line.startswith("year,"))
+        header = [h.strip() for h in lines[at].split(",")]
+        want = {
+            "geocat": "40",
+            "agecat": "0",
+            "racecat": "0",
+            "sexcat": "0",
+            "iprcat": "0",
+        }
+        row = next(
+            i
+            for i in range(at + 1, len(lines))
+            if all(
+                lines[i].split(",")[header.index(k)].strip() == v
+                for k, v in want.items()
+            )
+        )
+        cells = lines[row].split(",")
+        if column is None:
+            lines.append(lines[row])
+        else:
+            cells[header.index(column)] = value
+            lines[row] = ",".join(cells)
+        return "\n".join(lines) + "\n"
+
+    with pytest.raises(ValueError, match=message):
+        pipeline.transform({"sahie-2024": sahie(2024, edit=edit)})

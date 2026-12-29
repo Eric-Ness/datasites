@@ -195,3 +195,33 @@ def test_three_year_windows_do_not_cross_into_2010(monkeypatch):
     assert usa["2012"]["food_insecure_moe"] == 0
     report = validate(load_contract("healthdata/food-insecurity-states"), out, None)
     assert [e for e in report.errors if "rows, the contract requires" not in e] == []
+
+
+def test_files_that_do_not_fit_the_layout_are_refused(monkeypatch):
+    monkeypatch.setattr(fs, "MIN_HOUSEHOLDS", 1)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("a", "x")
+        z.writestr("b", "x")
+    with pytest.raises(ValueError, match="expected one file in the ZIP"):
+        fs.unzip_one(buf.getvalue())
+    pub = zipped("dec24pub.dat", [person(2024, 1, "02", "1", "1", 10000, 11)])
+    with pytest.raises(ValueError, match="replicate weight file is needed"):
+        fs.year_frame(2024, pub)
+    with pytest.raises(ValueError, match="record lengths"):
+        fs.year_frame(2024, pub, zipped("rep.dat", ["1" * 200]))
+    with pytest.raises(ValueError, match="1 households have no replicate weights"):
+        fs.year_frame(2024, pub, zipped("rep.dat", [rep_line(12, [10000] * 161)]))
+    nowhere = zipped("dec24pub.dat", [person(2024, 1, "98", "1", "1", 10000, 11)])
+    with pytest.raises(ValueError, match="unknown state codes \\['98'\\]"):
+        fs.year_frame(2024, nowhere, zipped("rep.dat", [rep_line(11, [10000] * 161)]))
+    twice = zipped(
+        "dec24pub.dat", [person(2024, hh, "02", "1", "1", 10000, 11) for hh in (1, 2)]
+    )
+    with pytest.raises(ValueError, match="2 households, or QSTNUM repeats"):
+        fs.households(2024, twice)
+    year = min(fs.EARLY_YEARS)
+    with pytest.raises(ValueError, match="households with no weight"):
+        fs.households(
+            year, zipped("early.dat", [person(year, 1, "02", "1", "1", 0, 0)])
+        )

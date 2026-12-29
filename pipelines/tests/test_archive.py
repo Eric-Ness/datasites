@@ -10,7 +10,7 @@ from boto3.exceptions import S3UploadFailedError
 from datasites_core import acquire as acq
 from datasites_core import archive as ar
 from datasites_core.retention import collect_garbage
-from datasites_core.store import R2Store
+from datasites_core.store import PreconditionFailed, R2Store
 
 URL = "https://source.test/"
 
@@ -209,3 +209,89 @@ def test_archive_resources_are_read_from_the_store_and_checked(tmp_path, store):
         get(f"archive:d/{row['url']}", None, None)
     with pytest.raises(AssertionError, match="fetched https://example.org/x"):
         get("https://example.org/x", None, None)
+
+
+def test_an_upload_r2_lost_is_an_error(tmp_path, store, monkeypatch):
+    path, row = stage(tmp_path / "d", "a.csv", b"one")
+    monkeypatch.setattr(store, "put_file", lambda *args: None)
+    with pytest.raises(RuntimeError, match="is not in the archive after its upload"):
+        ar.put_row(store, "d", row, path)
+
+
+def test_a_ledger_that_never_stops_changing_is_an_error(store, monkeypatch):
+    def put(*args, **conditions):
+        raise PreconditionFailed("k")
+
+    monkeypatch.setattr(store, "put", put)
+    with pytest.raises(RuntimeError, match="ledger.jsonl kept changing"):
+        ar.add_rows(store, "d", [{"url": "a"}])
+
+
+def test_verify_finds_a_damaged_member_in_a_zip_that_matches_its_hash(tmp_path):
+    body = zipped(b"hello hello")
+    stage(tmp_path / "d", "bad.zip", body.replace(b"hello hello", b"hellO hello", 1))
+    assert ar.verify(tmp_path, "d") == ["bad.zip: CRC error in a.csv"]
+
+
+def test_fetch_stops_asking_a_host_that_refused(store, monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.path)
+        return httpx.Response(403)
+
+    monkeypatch.setitem(
+        acq.DATASETS, "d", lambda client: [acq.Source(URL + n, n) for n in ("a", "b")]
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert ar.fetch(store, "d", client, sleep=lambda s: None) == {"failed": 2}
+    assert seen == ["/a"]
+
+
+def test_the_command_verifies_pushes_and_fetches(tmp_path, store, monkeypatch, capsys):
+    monkeypatch.setattr(ar, "open_store", lambda target: store)
+    path, row = stage(tmp_path / "d", "a.csv", b"one")
+    assert ar.main(["verify", "--src", str(tmp_path), "d"]) == 0
+    assert ar.main(["push", "--src", str(tmp_path), "d"]) == 0
+    assert "d: 1 files uploaded, 1 ledger rows added" in capsys.readouterr().out
+    path.write_bytes(b"two")
+    assert ar.main(["verify", "--src", str(tmp_path), "d"]) == 1
+    assert "d: a.csv: SHA-256 differs" in capsys.readouterr().err
+
+    files = {"b.csv": b"1"}
+    monkeypatch.setitem(
+        acq.DATASETS, "svi", lambda client: [acq.Source(URL + n, n) for n in ("b.csv",)]
+    )
+    monkeypatch.setattr(
+        ar.fetch, "__kwdefaults__", {"sleep": lambda s: None, "pause": 0}
+    )
+    monkeypatch.setattr(
+        ar.httpx,
+        "Client",
+        lambda _real=httpx.Client, **kwargs: _real(
+            transport=httpx.MockTransport(answer)
+        ),
+    )
+
+    def answer(request):
+        name = request.url.path[1:]
+        return (
+            httpx.Response(200, content=files[name])
+            if name in files
+            else httpx.Response(404)
+        )
+
+    assert ar.main(["fetch", "svi"]) == 0
+    assert "svi: {'new': 1}" in capsys.readouterr().out
+    files.clear()
+    assert ar.main(["fetch", "svi"]) == 1
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [(["push", "d"], "push needs --src"), (["fetch", "nope"], "no sources for nope")],
+)
+def test_the_command_refuses_what_it_cannot_do(args, message, capsys):
+    with pytest.raises(SystemExit):
+        ar.main(args)
+    assert message in capsys.readouterr().err

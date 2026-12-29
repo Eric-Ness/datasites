@@ -1,5 +1,6 @@
 from datetime import date
 
+import httpx
 import polars as pl
 import pytest
 
@@ -148,3 +149,49 @@ def test_validation_blocks_when_the_newest_quarter_disappears(store, monkeypatch
     result = run_dataset(c, store, fetcher=fake, now=at(25))
     assert result.outcome == "blocked"
     assert any("newest date went from 2026-01 to 2023-10" in e for e in result.report.errors)
+
+
+def test_a_slice_is_published_only_on_a_clear_answer(monkeypatch):
+    waits, asked = [], []
+    monkeypatch.setattr(bls_qcew.time, "sleep", waits.append)
+
+    def answer(*items):
+        queue = list(items)
+
+        def head(url, **kwargs):
+            asked.append(url)
+            item = queue.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return httpx.Response(item, request=httpx.Request("HEAD", url))
+
+        monkeypatch.setattr(bls_qcew.httpx, "head", head)
+        return queue
+
+    answer(200)
+    assert bls_qcew._published("https://x.test/q") is True
+    answer(404)
+    assert bls_qcew._published("https://x.test/q") is False
+    left = answer(503, httpx.ConnectError("dropped"), 200)
+    assert (
+        bls_qcew._published("https://x.test/q") is True
+        and left == []
+        and waits == [5, 10]
+    )
+    left = answer(403, 200)  # a refusal is not "not yet", and isn't retried
+    with pytest.raises(httpx.HTTPStatusError):
+        bls_qcew._published("https://x.test/q")
+    assert left == [200]
+    answer(503, 503, 503)
+    with pytest.raises(httpx.HTTPStatusError):
+        bls_qcew._published("https://x.test/q")
+    answer(*[httpx.ConnectError("dropped")] * 3)
+    with pytest.raises(httpx.ConnectError):
+        bls_qcew._published("https://x.test/q")
+
+
+def test_a_state_outside_the_registry_stops_the_run(raw):
+    body = raw["2026-q1"]
+    assert b'"10000"' in body
+    with pytest.raises(ValueError, match="missing from the registry"):
+        bls_qcew.transform({"2026-q1": body.replace(b'"10000"', b'"98000"')})

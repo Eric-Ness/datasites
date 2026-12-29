@@ -156,3 +156,11 @@ def test_csv_reader_needs_no_type_guessing(tmp_path):
     """Leading zeros in county codes and 'NA' must survive: every column is read as text first."""
     table = hmda.read_zip(lar_zip(tmp_path / "z.zip", [("2024", "AL", "01001", "1", "1", "105000")]), "2024", "u", "e", tmp_path)
     assert "us-county-01001" in table["location"].to_list()
+
+
+def test_a_zip_with_two_csvs_is_rejected(tmp_path):
+    path = lar_zip(tmp_path / "x.zip")
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("extra.csv", "a\n")
+    with pytest.raises(ValueError, match="expected one CSV"):
+        hmda.read_zip(path, "2024", "u", "e", tmp_path)

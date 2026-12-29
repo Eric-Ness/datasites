@@ -352,3 +352,30 @@ describe("GitHub sign-in", () => {
     expect((await callback({ code: "good", state: "x" }, `${STATE_COOKIE}=x`)).status).toBe(503);
   });
 });
+
+describe("when a service or a request is broken", () => {
+  const json = (body: string) => request("/keys/email", { method: "POST", headers: { "content-type": "application/json" }, body });
+
+  it("takes the form as JSON, and refuses JSON that is not an object", async () => {
+    const res = await json(JSON.stringify({ email: "a@example.org", "cf-turnstile-response": "tok" }));
+    expect(res.status).toBeLessThan(300);
+    expect(sentMail()).toHaveLength(1);
+    for (const body of ["{", "[]", "null"]) expect((await json(body)).status).toBeGreaterThanOrEqual(400);
+    expect(sentMail()).toHaveLength(1);
+  });
+
+  it("answers 502 when the bot check or GitHub cannot be reached, and makes no key", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("connection reset"); }));
+    expect((await signup("a@example.org")).status).toBe(502);
+    const start = await request("/keys/github");
+    const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+    const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
+    const back = await request(`/keys/github/callback?code=good&state=${state}`, { headers: { cookie } });
+    expect(back.status).toBe(502);
+    expect(await back.text()).toContain("reach GitHub");
+    expect([...kv.values.keys()].filter((k) => /^[0-9a-f]{64}$/.test(k))).toHaveLength(0);
+    expect(error).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+  });
+});

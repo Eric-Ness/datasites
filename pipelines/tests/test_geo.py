@@ -2,6 +2,9 @@ import io
 import json
 import zipfile
 
+import httpx
+import pytest
+
 from datasites_core import geo
 
 
@@ -80,3 +83,34 @@ def test_committed_registry_is_consistent():
     assert sum(1 for loc in locations.values() if loc["level"] == "country") == 249
     assert all(loc["parent"] in locations for loc in locations.values() if "parent" in loc)
     assert geo.location("nowhere") is None
+
+
+def test_sources_are_fetched_over_http_and_errors_stop_the_build(monkeypatch):
+    answers = [httpx.Response(200, content=b"UNICODE LICENSE V3"), httpx.Response(404)]
+
+    def get(url, **_):
+        res = answers.pop(0)
+        res.request = httpx.Request("GET", url)
+        return res
+
+    monkeypatch.setattr(geo.httpx, "get", get)
+    assert geo.cldr_license() == "UNICODE LICENSE V3"
+    with pytest.raises(httpx.HTTPStatusError):
+        geo.cldr_license()
+
+
+def test_blank_lines_are_ignored_and_a_broken_tree_is_refused(monkeypatch):
+    get = fake_sources()
+    spaced = geo.build(
+        lambda url: get(url) + b"\n\n" if url == geo.CENSUS_STATES else get(url)
+    )
+    assert spaced == geo.build(get)
+    states = geo._states(get)
+    monkeypatch.setattr(geo, "_states", lambda _: states + states[:1])
+    with pytest.raises(ValueError, match="duplicate location ids"):
+        geo.build(get)
+    monkeypatch.setattr(geo, "_states", lambda _: [])
+    with pytest.raises(
+        ValueError, match="whose parent is missing: \\['us-county-06037'"
+    ):
+        geo.build(get)

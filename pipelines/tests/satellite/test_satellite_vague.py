@@ -94,3 +94,18 @@ def test_leap_second_stays_on_its_own_day():
     parsed = parse("2016 Dec 31 2359:60")
     assert parsed.start == utc(2016, 12, 31, 23, 59, 59) and parsed.end == utc(2017, 1, 1)
     assert parsed.day.isoformat() == "2016-12-31"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "AD", "20x6", "20x6 Jun", "2016 Q1 3", "2016 Foo", "2016 Jun xx", "2016 Jun 8.5 12h", "2016 Jun 8 12h extra",
+        "2016 Jun 8 24h", "2016 Jun 8 noon", "2016 Jun 8 2460", "2016 Jun 8 2359:61",
+    ],
+)  # fmt: skip
+def test_text_outside_the_format_is_no_date(text):
+    assert parse(text) is None
+
+
+def test_an_ad_prefix_changes_nothing():
+    assert parse("AD 1957 Oct 4").start == utc(1957, 10, 4)

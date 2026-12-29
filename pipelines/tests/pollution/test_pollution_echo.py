@@ -71,3 +71,22 @@ def test_repeated_ids_are_refused():
 def test_dates_must_be_epa_format():
     with pytest.raises(pl.exceptions.InvalidOperationError):
         echo.transform({"exporter": exporter([facility(FAC_INSPECTION_COUNT="1", FAC_DATE_LAST_INSPECTION="2026-03-09")])})
+
+
+def test_exports_that_look_wrong_are_refused(monkeypatch):
+    good = exporter([facility(FAC_INSPECTION_COUNT="1")])
+    other = io.BytesIO()
+    with zipfile.ZipFile(other, "w") as z:
+        z.writestr("readme.txt", "x")
+    with pytest.raises(ValueError, match="expected ECHO_EXPORTER.csv"):
+        echo.read_exporter(other.getvalue())
+    monkeypatch.setattr(echo, "MIN_FACILITIES", 2)
+    with pytest.raises(ValueError, match="1 facilities, expected at least 2"):
+        echo.read_exporter(good)
+    monkeypatch.setattr(echo, "MIN_FACILITIES", 1)
+    monkeypatch.setattr(echo, "MIN_ROWS", 2)
+    with pytest.raises(ValueError, match="kept 1 facilities, expected at least 2"):
+        echo.transform({"exporter": good})
+    monkeypatch.setattr(echo, "FLAGS", [*echo.FLAGS, "NEW_FLAG"])
+    with pytest.raises(ValueError, match="columns \\['NEW_FLAG'\\] are missing"):
+        echo.read_exporter(good)

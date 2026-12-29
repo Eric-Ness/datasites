@@ -177,3 +177,54 @@ def test_validation_blocks_impossible_elements(store, monkeypatch, credentials):
     monkeypatch.setattr(spacetrack_gp, "collect", lambda c: real_collect(c, transport=httpx.MockTransport(server)))
     result = run_dataset(relaxed(REF), store, now=NOW)
     assert result.outcome == "blocked" and any(e.startswith("eccentricity: 1 values outside") for e in result.report.errors)
+
+
+class Answers:
+    """A scripted Space-Track: one answer (or connection error) per path."""
+
+    def __init__(self, **paths):
+        self.paths = paths
+
+    def __call__(self, request):
+        path = request.url.path
+        kind = (
+            "login"
+            if path == spacetrack_gp.LOGIN_PATH
+            else "logout"
+            if path == spacetrack_gp.LOGOUT_PATH
+            else "query"
+        )
+        item = self.paths.get(kind, httpx.Response(200, text="ok"))
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def collected(**paths):
+    clock = FakeClock()
+    limiter = spacetrack_gp.RateLimiter(clock=clock, sleep=clock.sleep)
+    return spacetrack_gp.collect(
+        ctx(), transport=httpx.MockTransport(Answers(**paths)), limiter=limiter
+    )
+
+
+def test_a_login_error_names_the_status(credentials):
+    with pytest.raises(spacetrack_gp.SpaceTrackError, match="login answered HTTP 503"):
+        collected(login=httpx.Response(503))
+
+
+def test_an_answer_that_is_not_json_is_an_error(credentials):
+    with pytest.raises(spacetrack_gp.SpaceTrackError, match="did not return JSON"):
+        collected(query=httpx.Response(200, text="<html>maintenance</html>"))
+
+
+def test_a_failed_logout_does_not_lose_the_data(credentials):
+    assert collected(
+        query=httpx.Response(200, content=GP), logout=httpx.ConnectError("gone")
+    )
+
+
+def test_blank_fields_are_null_and_a_non_list_is_refused():
+    assert spacetrack_gp._iso("") is None and spacetrack_gp._num("", int) is None
+    with pytest.raises(ValueError, match="not a JSON list"):
+        spacetrack_gp.records(b'{"error": 1}')

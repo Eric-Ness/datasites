@@ -126,3 +126,29 @@ def test_end_to_end_publish(store, module, dataset, fixture):
     assert doc["source"]["license"] == "LicenseRef-US-Government-Work"
     second = publish.run_dataset(contract, store, fetcher=fetcher, now=NOW.replace(day=7))
     assert second.outcome == "unchanged"
+
+
+def test_more_changed_tables_stop_the_run():
+    good = body("vsrr_state_excerpt.csv").decode()
+    lines = good.splitlines()
+    for old, new, message in [
+        ("12 month-ending", "6 month-ending", "unexpected periods"),
+        (",December,", ",Dec,", "unknown month names"),
+        ("\nVT,", "\nZZ,", "unknown places"),
+    ]:
+        assert old in good
+        with pytest.raises(ValueError, match=message):
+            vsrr_overdose.transform_states(good.replace(old, new).encode())
+    repeated = next(
+        line
+        for line in lines[1:]
+        if line.startswith("US,") and "Number of Drug Overdose Deaths" in line
+    )
+    with pytest.raises(ValueError, match="rows repeat a series, place and month"):
+        vsrr_overdose.transform_states((good + repeated + "\n").encode())
+    county = body("vsrr_county_excerpt.csv").decode()
+    with pytest.raises(ValueError, match="unexpected FIPS or month"):
+        vsrr_overdose.transform_counties(county.replace(",51019,", ",519,").encode())
+    df = pl.DataFrame({"n": ["1.5"]})
+    with pytest.raises(ValueError, match="t: fractional n values"):
+        vsrr_overdose.whole(pl.col("n").cast(pl.Float64), "n", df, "t")

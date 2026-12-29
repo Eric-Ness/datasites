@@ -1,9 +1,12 @@
 """boundaries: ids, geometry rules and index.json, built from real subsets of the source files."""
 
+import io
 import json
 import re
+import zipfile
 
 import pytest
+import shapefile
 from visualize_helpers import by_id, features, fixture_raw, polygons, rings
 
 from datasites_core import geo
@@ -142,3 +145,136 @@ def test_holes_and_antimeridian_parts_survive(built):
 def test_build_is_deterministic(monkeypatch):
     monkeypatch.setattr(boundaries, "REQUIRE_FULL_COVERAGE", False)
     assert boundaries.build(fixture_raw()) == boundaries.build(fixture_raw())
+
+
+def rezipped(body: bytes, edit) -> bytes:
+    """A Census zip with its members changed by edit(dict of name -> bytes)."""
+    with zipfile.ZipFile(io.BytesIO(body)) as zf:
+        members = {n: zf.read(n) for n in zf.namelist()}
+    edit(members)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for name, data in members.items():
+            zf.writestr(name, data)
+    return out.getvalue()
+
+
+def named(members: dict, ext: str) -> str:
+    return next(n for n in members if n.endswith(ext))
+
+
+@pytest.mark.parametrize(
+    "edit, message",
+    [
+        (lambda m: m.update({"copy.shp": m[named(m, ".shp")]}), "more than one .shp"),
+        (lambda m: m.pop(named(m, ".prj")), r"zip lacks \['prj'\]"),
+        (lambda m: m.update({named(m, ".prj"): b'PROJCS["WGS_84"]'}), "expected NAD83"),
+    ],
+)
+def test_census_zips_of_another_shape_are_refused(edit, message):
+    layer = boundaries.LAYERS[1]
+    with pytest.raises(ValueError, match=message):
+        boundaries.read_shapefile(
+            rezipped(fixture_raw()[layer.resource], edit), layer.path
+        )
+
+
+def census_zip(shape_type, draw) -> bytes:
+    parts = {ext: io.BytesIO() for ext in ("shp", "shx", "dbf")}
+    writer = shapefile.Writer(**parts, shapeType=shape_type)
+    writer.field("GEOID", "C")
+    draw(writer)
+    writer.record("24")
+    writer.close()
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for ext, data in parts.items():
+            zf.writestr(f"x.{ext}", data.getvalue())
+        zf.writestr("x.prj", 'GEOGCS["GCS_North_American_1983"]')
+    return out.getvalue()
+
+
+def test_records_without_a_usable_polygon_are_refused():
+    with pytest.raises(
+        ValueError, match=r"record 0 \(24\): shape type 1, expected polygon"
+    ):
+        boundaries.read_shapefile(
+            census_zip(shapefile.POINT, lambda w: w.point(1, 1)), "t"
+        )
+    speck = [[0, 0], [0, 0.000001], [0.000001, 0], [0, 0]]
+    with pytest.raises(ValueError, match="no polygon survives cleaning"):
+        boundaries.read_shapefile(
+            census_zip(shapefile.POLYGON, lambda w: w.poly([speck])), "t"
+        )
+
+
+SQUARE = [[[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0), (0.0, 0.0)]]]
+
+
+def layer_of(kind):
+    return next(layer for layer in boundaries.LAYERS if layer.kind == kind)
+
+
+def test_places_the_registry_does_not_know_are_never_given_an_id(monkeypatch):
+    with pytest.raises(
+        ValueError, match=r"states with no registry id: \['24 Maryland'\]"
+    ):
+        boundaries.build_states(
+            [
+                (
+                    {
+                        "STATEFP": "24",
+                        "STUSPS": "VA",
+                        "GEOID": "24",
+                        "NAME": "Maryland",
+                    },
+                    SQUARE,
+                )
+            ],
+            layer_of("census-state"),
+        )
+    county = {
+        "STATEFP": "24",
+        "STUSPS": "VA",
+        "GEOID": "24031",
+        "NAMELSAD": "Montgomery County",
+    }
+    with pytest.raises(ValueError, match="registry parent us-md"):
+        boundaries.build_counties([(county, SQUARE)], layer_of("census-county"))
+    with pytest.raises(ValueError, match="registry counties with no boundary"):
+        boundaries.build_counties(
+            [({**county, "STUSPS": "MD"}, SQUARE)], layer_of("census-county")
+        )
+    old = {
+        "STATEFP": "24",
+        "GEOID": "2408",
+        f"CD{boundaries.CONGRESS}FP": "08",
+        "CDSESSN": "118",
+        "NAMELSAD": "Congressional District 8",
+    }
+    with pytest.raises(
+        ValueError, match="2408 Congressional District 8 \\(session 118\\)"
+    ):
+        boundaries.build_districts([(old, SQUARE)], layer_of("census-cd"))
+
+
+def test_country_files_that_look_wrong_are_refused():
+    layer = layer_of("ne-countries")
+    doc = json.loads(fixture_raw()[layer.resource])
+    with pytest.raises(ValueError, match="expected CRS84"):
+        boundaries.build_countries(
+            json.dumps(doc | {"crs": {"properties": {"name": "EPSG:3857"}}}).encode(),
+            layer,
+        )
+    with pytest.raises(ValueError, match="duplicate feature ids"):
+        boundaries.build_layer(
+            layer, json.dumps(doc | {"features": [doc["features"][0]] * 2}).encode()
+        )
+    empty = {
+        **doc["features"][0],
+        "geometry": {"type": "MultiPolygon", "coordinates": []},
+    }
+    with pytest.raises(ValueError, match="no polygon after cleaning"):
+        boundaries.build_countries(
+            json.dumps(doc | {"features": [empty]}).encode(), layer
+        )
