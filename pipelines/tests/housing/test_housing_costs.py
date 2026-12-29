@@ -160,3 +160,57 @@ def test_output_passes_the_contract():
     table = acs.transform({**raw_2024(), "2009-county": body(ANNOTATED_2009)})
     report = validate(excerpt, table.drop("location_name"), None)  # the engine moves names into the location index
     assert report.status == "pass", report.as_dict()
+
+
+class Failing(FakeCensus):
+    """Fails data requests (or metadata requests) with the given error."""
+
+    def __init__(self, error, metadata=False):
+        super().__init__()
+        self.error, self.metadata = error, metadata
+
+    def get(self, url, params=None):
+        if url.endswith(".json") == self.metadata:
+            raise self.error
+        return super().get(url, params)
+
+
+def http_error(status):
+    url = f"https://api.census.gov/data?key={FAKE_KEY}"
+    return httpx.HTTPStatusError(
+        f"{status} for {url}",
+        request=httpx.Request("GET", url),
+        response=httpx.Response(status),
+    )
+
+
+@pytest.mark.parametrize(
+    "ctx, message",
+    [
+        (Failing(http_error(500)), "HTTP 500 from"),
+        (Failing(httpx.ConnectError(f"key={FAKE_KEY}")), "ConnectError requesting"),
+        (Failing(http_error(503), metadata=True), "metadata: HTTP 503"),
+        (Failing(http_error(404), metadata=True), "no ACS 5-year release found"),
+    ],
+)
+def test_failed_requests_never_repeat_the_key(ctx, message):
+    with pytest.raises(RuntimeError, match=message) as err:
+        acs.collect(ctx)
+    assert FAKE_KEY not in str(err.value) and err.value.__cause__ is None
+
+
+def test_answers_of_another_shape_are_refused():
+    with pytest.raises(ValueError, match="not a JSON table"):
+        acs.read_response(b'{"error": "x"}', "2024")
+    table = json.loads(body(US))
+    with pytest.raises(ValueError, match="no county, state or us column"):
+        acs.read_response(
+            json.dumps(
+                [["nation" if c == "us" else c for c in table[0]], *table[1:]]
+            ).encode(),
+            "2024",
+        )
+    states = json.loads(body(STATES))
+    states[1][states[0].index("state")] = "98"
+    with pytest.raises(ValueError, match="missing from the registry"):
+        acs.transform({"2024-state": json.dumps(states).encode()})

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import dataclasses
 import hashlib
+import io
 from datetime import datetime, timezone
 
 import polars as pl
@@ -181,3 +183,55 @@ def test_end_to_end_publish(contract, store, tmp_path, monkeypatch):
     assert doc["files"]["table/2024.json"]["rows"] == 8 * 4  # eight 2024 counties, four candidate lines each
     second = publish.run_dataset(for_excerpt(contract), store, now=NOW.replace(day=31))
     assert second.outcome == "unchanged"
+
+
+def altered(change):
+    """The excerpt with one row changed by change(row) -> rows to put in its place."""
+    lines = fixture_bytes(FIXTURE).decode("utf-8-sig").splitlines()
+    table = list(csv.DictReader(lines))
+    at = next(
+        i
+        for i, r in enumerate(table)
+        if r["year"] == "2024"
+        and r["state_po"] == "TX"
+        and r["candidate"] == "TOTAL VOTES CAST"
+    )
+    out = io.StringIO()
+    w = csv.DictWriter(out, list(table[0]))
+    w.writeheader()
+    w.writerows([*table[:at], *change(table[at], table[at - 1]), *table[at + 1 :]])
+    return {"countypres": out.getvalue().encode()}
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        (lambda r, _: [{**r, "year": "24"}], "unexpected year values \\['24'\\]"),
+        (
+            lambda r, _: [{**r, "state_po": "ZZ"}],
+            "state codes not in the registry: \\['ZZ'\\]",
+        ),
+        (
+            lambda r, _: [{**r, "county_name": "TRAVERSE"}],
+            "one reporting unit has several names",
+        ),
+        (lambda r, _: [{**r, "totalvotes": "1"}], "several totalvotes values"),
+        (lambda r, _: [{**r, "candidatevotes": "1"}], "TOTAL VOTES CAST differs"),
+    ],
+)
+def test_rows_that_contradict_each_other_stop_the_run(change, message):
+    with pytest.raises(ValueError, match=message):
+        medsl_county_president.transform(altered(change))
+
+
+def test_a_candidate_with_two_total_rows_stops_the_run():
+    body = fixture_bytes(FIXTURE).decode("utf-8-sig")
+    line = next(
+        ln
+        for ln in body.splitlines()
+        if "2024" in ln and "AUTAUGA" in ln and "HARRIS" in ln
+    )
+    with pytest.raises(ValueError, match="several TOTAL rows in one county"):
+        medsl_county_president.transform(
+            {"countypres": (body.rstrip("\n") + "\n" + line + "\n").encode()}
+        )

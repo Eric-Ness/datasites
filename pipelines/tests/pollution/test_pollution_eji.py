@@ -134,3 +134,10 @@ def test_too_few_tracts_stops_the_run(monkeypatch):
     monkeypatch.setattr(eji, "MIN_ROWS", {2022: 2, 2024: 1})
     with pytest.raises(ValueError, match="expected at least"):
         build([row_2022()], [row_2024()])
+
+
+def test_archives_and_codes_that_look_wrong_stop_the_run():
+    with pytest.raises(ValueError, match="expected one national CSV"):
+        eji.read_csv(2024, zipped(2022, HEAD_2022, [row_2022()]))
+    with pytest.raises(ValueError, match="tract ids are not unique"):
+        build([row_2022(), row_2022()], [row_2024()])

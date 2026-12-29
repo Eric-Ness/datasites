@@ -94,3 +94,17 @@ def test_another_release_is_refused():
     book = xlsx({"Read Me": [["Published by:", "Cornerstone Sustainability Data Initiative"], ["Version:", "2027.01"]]})
     with pytest.raises(ValueError, match="expected the Hub 2026 release"):
         hub.factors(book)
+
+
+def test_units_gases_and_notes_outside_the_hubs_own_are_refused():
+    with pytest.raises(ValueError, match="numerator 'lb', expected 'kg'"):
+        hub._unit({"UOM Numerator": "lb", "UOM Denominator": "mmBtu"})
+    with pytest.raises(ValueError, match="unknown Hub activity unit 'furlong'"):
+        hub._unit({"UOM Numerator": "kg", "UOM Denominator": "furlong"})
+    with pytest.raises(ValueError, match="no Scope 3 category numbers"):
+        hub._scope3_note("Upstream")
+    assert (
+        hub._scope3_note("Category 4 and Category 9") == "Scope 3 Categories 4 and 9."
+    )
+    with pytest.raises(ValueError, match="unexpected Hub greenhouse gas 'SF6'"):
+        hub._gas("SF6")

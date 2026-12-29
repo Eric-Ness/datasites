@@ -3,6 +3,7 @@ import worker, { app } from "../src/index";
 import { BILLING_CRON, METER_EVENTS_URL, reportUsage, signPayload, timingSafeEqual, verifyStripeSignature } from "../src/billing";
 import { accountKey, clearKeyCache, customerKey, generateKey, hashKey } from "../src/keys";
 import { clearMemo } from "../src/store";
+import { countRequest, utcDay } from "../src/usage";
 import { FakeContext, FakeCounterNamespace, FakeKV } from "./fakes";
 import { seededBucket } from "./fixtures";
 
@@ -249,6 +250,63 @@ describe("reportUsage (nightly meter events)", () => {
       expect(fetchMock.mock.calls.map((c) => (c as unknown[])[0])).toEqual([METER_EVENTS_URL, METER_EVENTS_URL]);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe("when something goes wrong", () => {
+  const post = (body: string, kv = new FakeKV()) =>
+    signPayload(SECRET, Math.floor(Date.now() / 1000), body).then((v1) =>
+      app.request(
+        "https://api.climatedata.dev/billing/webhook",
+        { method: "POST", body, headers: { "stripe-signature": `t=${Math.floor(Date.now() / 1000)},v1=${v1}` } },
+        { DATA: seededBucket().asBucket(), ENV: "production", KEYS: kv.asKV(), STRIPE_WEBHOOK_SECRET: SECRET } as unknown as Env,
+      ),
+    );
+
+  it("refuses signed bodies that are too large, not JSON or not an event", async () => {
+    expect((await post(" ".repeat(1_100_000))).status).toBe(413);
+    for (const [body, detail] of [["{", "not JSON"], ['{"type":1}', "not a Stripe event"], ["null", "not a Stripe event"]] as const) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { detail: string }).detail).toContain(detail);
+    }
+  });
+
+  it("reads a customer sent as an expanded object, and ignores one sent as a number", async () => {
+    const event = (customer: unknown) =>
+      JSON.stringify({
+        type: "checkout.session.completed",
+        created: Math.floor(Date.now() / 1000),
+        data: { object: { mode: "subscription", client_reference_id: "acme", customer, subscription: "sub_1" } },
+      });
+    const kv = new FakeKV();
+    expect((await post(event(7), kv)).status).toBe(200);
+    expect(await kv.asKV().get(customerKey("cus_9"))).toBeNull();
+    expect((await post(event({ id: "cus_9" }), kv)).status).toBe(200);
+    expect(await kv.asKV().get(accountKey("acme"), "json")).toMatchObject({ stripe_customer: "cus_9" });
+  });
+
+  it("counts a failed usage read or a dropped connection as failed, and goes on", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const kv = new FakeKV();
+    await kv.asKV().put(accountKey("acme"), JSON.stringify({ plan: "pro", status: "active", stripe_customer: "cus_1" }));
+    const env = (stub: unknown) =>
+      ({ KEYS: kv.asKV(), STRIPE_SECRET_KEY: "sk_test_x", USAGE_COUNTER: { idFromName: (n: string) => n, get: () => stub } }) as unknown as Env;
+    const now = NOW * 1000;
+    expect(await reportUsage(env({ fetch: async () => new Response("", { status: 500 }) }), now)).toMatchObject({ failed: 1, reported: 0 });
+    expect(error.mock.lastCall![0]).toContain("usage read for acme failed");
+
+    const counters = new FakeCounterNamespace();
+    await countRequest({ USAGE_COUNTER: counters.asBinding() } as unknown as Env, "acme", utcDay(now - 86_400_000));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("connection reset"); }));
+    try {
+      const summary = await reportUsage({ KEYS: kv.asKV(), STRIPE_SECRET_KEY: "sk_test_x", USAGE_COUNTER: counters.asBinding() } as unknown as Env, now);
+      expect(summary).toMatchObject({ failed: 1, reported: 0 });
+      expect(error.mock.lastCall![0]).toContain("connection reset");
+    } finally {
+      vi.unstubAllGlobals();
+      error.mockRestore();
     }
   });
 });

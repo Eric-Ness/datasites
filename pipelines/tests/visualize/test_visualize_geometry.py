@@ -4,6 +4,7 @@ import pytest
 
 from datasites_visualize.geometry import (
     GeometryError,
+    bbox_of,
     clean_ring,
     geometry_json,
     polygons_from_geojson,
@@ -88,3 +89,38 @@ def test_geometry_json_is_compact_and_typed():
     assert geometry_json(one) == '{"type":"Polygon","coordinates":[[[0,0],[2,0],[2,2],[0,2],[0,0]]]}'
     two = polygons_from_shapefile_rings([SQUARE_CW, [(5, 5), (5, 6), (6, 6), (6, 5), (5, 5)]], "t")
     assert geometry_json(two).startswith('{"type":"MultiPolygon","coordinates":[[[[0,0]')
+
+
+def test_collapsed_and_empty_parts_are_left_out():
+    speck = [(0, 0), (0.000001, 0), (0, 0.000001), (0, 0)]
+    assert len(polygons_from_shapefile_rings([SQUARE_CW, speck], "t")) == 1
+    polys = polygons_from_geojson(
+        {"type": "MultiPolygon", "coordinates": [[], [speck, HOLE_CCW], [SQUARE_CW]]},
+        "t",
+    )
+    assert len(polys) == 1 and len(polys[0]) == 1
+    with pytest.raises(
+        GeometryError, match="expected Polygon or MultiPolygon, got Point"
+    ):
+        polygons_from_geojson({"type": "Point", "coordinates": [0, 0]}, "t")
+
+
+def test_a_hole_inside_a_box_but_outside_its_shape_belongs_to_no_exterior():
+    triangle = [
+        (0, 0),
+        (0, 10),
+        (10, 0),
+        (0, 0),
+    ]  # cw; its bounding box also covers the far corner
+    corner = [(8, 8), (9, 8), (9, 9), (8, 9), (8, 8)]  # ccw
+    polys = polygons_from_shapefile_rings([triangle, corner], "t")
+    assert [len(p) for p in polys] == [1, 1]
+
+
+def test_bbox_covers_every_exterior():
+    polys = polygons_from_shapefile_rings(
+        [SQUARE_CW, [(5, -5), (5, 6), (6, 6), (6, -5), (5, -5)]], "t"
+    )
+    assert bbox_of(polys) == (0, -5, 6, 6)
+    wide = [(0, 0), (0, 2), (9, 2), (9, 0), (0, 0)]
+    assert bbox_of([[wide]]) == (0, 0, 9, 2)

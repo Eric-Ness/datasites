@@ -98,3 +98,28 @@ def test_end_to_end_publish(contract, store):
     assert "all-transactions/us-county-06037.json" in doc["files"]
     second = publish.run_dataset(for_excerpt(contract), store, fetcher=fetcher, now=NOW.replace(day=20))
     assert second.outcome == "unchanged"
+
+
+def test_a_workbook_without_its_header_or_with_repeats_stops_the_run():
+    rows = cells("fhfa_hpi_at_county_excerpt.csv")
+    header = next(i for i, r in enumerate(rows) if r[:1] == ["State"])
+    with pytest.raises(ValueError, match="no header row"):
+        fhfa_hpi.transform(
+            {
+                "county": xlsx({"county": [["Notes"], ["More notes"]]}),
+                "state": fhfa("state"),
+            }
+        )
+    bad_year = [r[:] for r in rows]
+    bad_year[header + 1][3] = "19x5"
+    with pytest.raises(ValueError, match="unexpected FIPS or year"):
+        fhfa_hpi.transform(
+            {"county": xlsx({"county": bad_year}), "state": fhfa("state")}
+        )
+    with pytest.raises(ValueError, match="rows repeat a place and year"):
+        fhfa_hpi.transform(
+            {
+                "county": xlsx({"county": [*rows, rows[header + 1]]}),
+                "state": fhfa("state"),
+            }
+        )

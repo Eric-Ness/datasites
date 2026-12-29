@@ -145,3 +145,41 @@ def test_a_source_losing_most_of_its_rows_keeps_the_previous_version(store, monk
     assert any("row count fell" in e for e in second.report.errors)
     manifest, _ = get_json(store, manifest_key("carbondata", "emission-factors"))
     assert manifest["current"] == first.version
+
+
+def factor(**changes):
+    return {
+        "source": "epa-hub", "source_version": "2026", "source_ref": "t", "scope": "1", "category": "fuels", "activity": "Gas",
+        "region": "usa", "region_type": "country", "activity_unit": "mmBtu", "gas": "CO2", "value": 1.0, "gwp_set": "none",
+        "valid_year": "2026", "edition": "2026", **changes,
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"scope": "4"}, "scope: unexpected values \\['4'\\]"),
+        ({"gas": "CO2e"}, "1 CO2e rows have no GWP set"),
+        ({"value": -1.0}, "1 rows have a missing or negative value"),
+        ({"value": None}, "1 rows have a missing or negative value"),
+        ({"valid_year": "26"}, "1 rows have a malformed valid_year"),
+        ({"region": "atlantis"}, "region 'atlantis' is not a valid country id"),
+    ],
+)
+def test_factors_outside_the_vocabulary_stop_the_run(changes, message):
+    fill = {c: None for c in common.BUILD_COLUMNS if c not in factor()}
+    assert len(common.finish(common.rows_frame([{**fill, **factor()}]))) == 1
+    with pytest.raises(ValueError, match=message):
+        common.finish(common.rows_frame([{**fill, **factor(**changes)}]))
+
+
+def test_the_shared_helpers_refuse_what_they_cannot_read():
+    with pytest.raises(ValueError, match="missing columns"):
+        common.finish(common.rows_frame([]).drop("gas"))
+    with pytest.raises(ValueError, match="empty activity"):
+        common.join_activity([None, ""])
+    assert common.join_activity(["Fuels", "Fuels", None, "Gas"]) == "Fuels / Gas"
+    with pytest.raises(ValueError, match="non-finite factor value 'inf'"):
+        common.number("inf")
+    with pytest.raises(ValueError, match="unknown country name 'Atlantis'"):
+        common.country_from_name("Atlantis", {})

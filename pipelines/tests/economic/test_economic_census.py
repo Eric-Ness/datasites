@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -100,3 +102,60 @@ def test_missing_key_is_reported_before_any_data_request():
     ctx = FakeContext(contract("census-acs-income"), responses(2024, b"[]"))
     with pytest.raises(RuntimeError, match="CENSUS_API_KEY"):
         acs.collect(ctx)
+
+
+def http_error(status):
+    url = f"https://api.census.gov/data?key={FAKE_KEY}"
+    return httpx.HTTPStatusError(
+        f"{status} for {url}",
+        request=httpx.Request("GET", url),
+        response=httpx.Response(status),
+    )
+
+
+@pytest.mark.parametrize(
+    "error, metadata, message",
+    [
+        (http_error(500), False, "HTTP 500 from"),
+        (httpx.ConnectError(f"key={FAKE_KEY}"), False, "ConnectError requesting"),
+        (http_error(503), True, "metadata: HTTP 503"),
+        (http_error(404), True, "no ACS 5-year release found"),
+    ],
+)
+def test_failed_requests_never_repeat_the_key(error, metadata, message):
+    def respond(url, params):
+        if url.endswith(".json") == metadata:
+            raise error
+        return b"{}"
+
+    ctx = FakeContext(
+        contract("census-acs-income"), respond, env={"CENSUS_API_KEY": FAKE_KEY}
+    )
+    with pytest.raises(RuntimeError, match=message) as err:
+        acs.collect(ctx)
+    assert FAKE_KEY not in str(err.value) and err.value.__cause__ is None
+
+
+def income(state="24", geography="state"):
+    return json.dumps(
+        [
+            ["NAME", "B19013_001E", "B19013_001M", geography],
+            ["Maryland", "101652", "592", state],
+        ]
+    ).encode()
+
+
+def test_the_published_table_and_a_state_outside_the_registry():
+    assert acs.transform({"2024-state": income()}).to_dicts() == [{
+        "series": "median-household-income", "location": "us-md", "date": "2024", "median_household_income": 101652,
+        "margin_of_error": 592, "estimate_annotation": None, "moe_annotation": None, "location_name": "Maryland",
+    }]  # fmt: skip
+    with pytest.raises(ValueError, match="missing from the registry"):
+        acs.transform({"2024-state": income("98")})
+
+
+def test_answers_of_another_shape_are_refused():
+    with pytest.raises(ValueError, match="not a JSON table"):
+        acs.read_response(b'{"error": "x"}', "B19013_001E")
+    with pytest.raises(ValueError, match="no county, state or us column"):
+        acs.read_response(income(geography="nation"), "B19013_001E")

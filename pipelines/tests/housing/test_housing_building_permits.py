@@ -126,3 +126,34 @@ def test_end_to_end_publish(contract, store, monkeypatch):
     second = publish.run_dataset(for_excerpt(contract), store, fetcher=fetcher, now=NOW.replace(day=13))
     assert second.outcome == "unchanged"
     assert all(lm == "Thu, 14 May 2026 13:45:24 GMT" for _, lm in requests[-3:])
+
+
+def test_a_directory_or_file_of_another_shape_is_refused(contract):
+    def listing(body):
+        return type("Ctx", (), {"get": lambda self, url, **_: body})()
+
+    with pytest.raises(ValueError, match="expected annual files from 1990"):
+        census_bps.resources(listing(b"<a>co1991a.txt</a>"))
+    good = bps(2025).decode("latin-1")
+    with pytest.raises(ValueError, match="fields, expected"):
+        census_bps.parse_year((good.rstrip("\r\n") + ",1\n").encode("latin-1"), 2025)
+    with pytest.raises(ValueError, match="FIPS codes 'XX'"):
+        census_bps.parse_year(
+            good.replace("2025,01,001,", "2025,XX,001,", 1).encode("latin-1"), 2025
+        )
+    with pytest.raises(ValueError, match="state codes not in the registry: \\['98'\\]"):
+        census_bps.transform(
+            {
+                "bps-2025": good.replace("2025,01,001,", "2025,98,001,", 1).encode(
+                    "latin-1"
+                )
+            }
+        )
+    header_only = (
+        "\n".join(line for line in good.splitlines() if not line.startswith("2025,"))
+        + "\n"
+    )
+    with pytest.raises(ValueError, match="BPS 2025: no rows"):
+        census_bps.parse_year(header_only.encode("latin-1"), 2025)
+    with pytest.raises(ValueError, match="no annual files"):
+        census_bps.transform({"listing": b""})

@@ -13,7 +13,7 @@ from election_helpers import FIXTURES, crlf, fixture_bytes
 from datasites_core.contracts import parse_contract
 from datasites_core.validate import validate_table
 from datasites_election import certified_2026
-from datasites_election.adapters import ADAPTERS, to_county_rows
+from datasites_election.adapters import ADAPTERS, to_county_rows, wa
 from datasites_election.adapters.wa import Washington, classify, classify_office, report_url
 
 WA = ADAPTERS["WA"]
@@ -277,3 +277,41 @@ def test_2026_contest_names():
     assert classify_office("City of Bothell - Proposition No. 1") is None
     with pytest.raises(ValueError, match="unrecognized federal or statewide contest"):
         classify_office("U.S. Senator Unexpired Term")
+
+
+def test_changed_exports_and_unknown_places_are_refused(body_2026, monkeypatch):
+    good = fixture_bytes(FIXTURE_2024)
+    header = good.split(b"\n")[0]
+    with pytest.raises(ValueError, match="WA AllCounties: columns changed"):
+        WA.parse(
+            {
+                "AllCounties": good.replace(
+                    header, header.replace(b"County", b"Place", 1), 1
+                )
+            }
+        )
+    with pytest.raises(
+        ValueError, match="counties not in the registry: \\['Atlantis'\\]"
+    ):
+        WA.parse({"AllCounties": good.replace(b'"Adams"', b'"Atlantis"')})
+    with pytest.raises(ValueError, match="unrecognized congressional contest"):
+        classify("Congressional", "Congressional District Ten")
+    monkeypatch.setattr(wa, "XLSX_COLUMNS", ["Precinct"])
+    with pytest.raises(ValueError, match="WA All Results: columns changed"):
+        WA.parse({"AllResults": body_2026})
+    monkeypatch.setattr(wa, "SHEET", "Counties")
+    with pytest.raises(ValueError, match="no 'Counties' sheet"):
+        WA.parse({"AllResults": body_2026})
+
+
+def test_2026_rows_for_a_county_the_registry_lacks_are_refused(body_2026, monkeypatch):
+    known = {
+        fips: loc
+        for fips, loc in wa.county_schema.counties("WA").items()
+        if loc["name"] != "Adams County"
+    }
+    monkeypatch.setattr(wa.county_schema, "counties", lambda state: known)
+    with pytest.raises(
+        ValueError, match="counties not in the registry: \\['Adams County'\\]"
+    ):
+        WA.parse({"AllResults": body_2026})

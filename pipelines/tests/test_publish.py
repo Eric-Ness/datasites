@@ -1,5 +1,7 @@
 import json
+from types import SimpleNamespace
 
+from datasites_core import publish
 import pytest
 
 from datasites_core.layout import catalog_key, manifest_key, state_key, version_key
@@ -191,3 +193,51 @@ def test_a_collect_pipelines_raw_files_are_archived_in_parallel_and_in_order(sto
     assert all(store.exists(u["raw_key"]) for u in upstream.values())
     assert slow.peak > 1  # uploads overlapped
     assert len({u["raw_key"] for k, u in upstream.items() if k.startswith("empty/")}) == 1
+
+
+def test_the_code_version_comes_from_github_then_git_then_nothing(monkeypatch):
+    monkeypatch.setenv("GITHUB_SHA", "0123456789abcdef")
+    assert publish.git_sha() == "0123456"
+    monkeypatch.delenv("GITHUB_SHA")
+    monkeypatch.setattr(
+        publish.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="abc1234\n"),
+    )
+    assert publish.git_sha() == "abc1234"
+
+    def no_git(*args, **kwargs):
+        raise OSError("no git")
+
+    monkeypatch.setattr(publish.subprocess, "run", no_git)
+    assert publish.git_sha() == "unknown"
+
+
+def test_a_pipeline_outside_a_package_has_version_zero():
+    assert (
+        publish.pipeline_version(SimpleNamespace(__name__="loose_module.part"))
+        == "loose_module 0.0.0"
+    )
+
+
+def test_switching_versions_needs_one_that_exists_and_an_unchanged_manifest(
+    contract, store, upstream, monkeypatch
+):
+    with pytest.raises(ValueError, match="has never been published"):
+        set_current(store, contract, "v", allow_quarantined=False)
+    first = run_dataset(contract, store, fetcher=upstream, now=at(10)).version
+    upstream.replace(
+        GL_URL, b"2026,7,2026.542,426.10,0.10", b"2026,7,2026.542,426.11,0.10"
+    )
+    run_dataset(contract, store, fetcher=upstream, now=at(11))
+
+    def lost(*args):
+        raise PreconditionFailed("manifest")
+
+    with monkeypatch.context() as m:
+        m.setattr(publish, "write_manifest", lost)
+        with pytest.raises(RuntimeError, match="run the command again"):
+            set_current(store, contract, first, allow_quarantined=False)
+    store.delete(version_key(contract.site, contract.id, first))
+    with pytest.raises(ValueError, match=f"version document for {first} is missing"):
+        set_current(store, contract, first, allow_quarantined=False)

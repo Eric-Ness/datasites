@@ -115,3 +115,92 @@ def test_a_client_error_after_a_server_error_is_chained_but_a_first_one_is_not(m
         fetch.request("https://api.example.test/x")
     assert caught.value.__cause__ is None
     assert not cli.upstream_down(caught.value)  # a 400 out of the blue is our bug or a changed API: fail at once
+
+
+def test_a_conditional_request_sends_what_it_knows_and_keeps_it_on_a_304(monkeypatch):
+    sent = []
+    queue = [
+        httpx.Response(304),
+        httpx.Response(
+            200, content=b"new", headers={"etag": '"2"', "last-modified": "today"}
+        ),
+    ]
+
+    def fake_get(url, headers, **_kwargs):
+        sent.append(headers)
+        res = queue.pop(0)
+        res.request = httpx.Request("GET", url)
+        return res
+
+    monkeypatch.setattr(fetch.httpx, "get", fake_get)
+    same = fetch.fetch("https://x.test/f", '"1"', "yesterday")
+    assert same.not_modified and (same.body, same.etag, same.last_modified) == (
+        None,
+        '"1"',
+        "yesterday",
+    )
+    assert (sent[0]["If-None-Match"], sent[0]["If-Modified-Since"]) == (
+        '"1"',
+        "yesterday",
+    )
+    new = fetch.fetch("https://x.test/f")
+    assert not new.not_modified and (
+        new.status,
+        new.body,
+        new.etag,
+        new.last_modified,
+    ) == (200, b"new", '"2"', "today")
+    assert not {"If-None-Match", "If-Modified-Since"} & set(sent[1])
+
+
+def test_a_date_without_a_timezone_is_read_as_utc():
+    now = datetime(2026, 10, 1, 12, tzinfo=timezone.utc)
+    assert fetch.retry_after_seconds("Thu, 01 Oct 2026 12:01:00 -0000", now) == 60
+
+
+def test_a_context_without_a_store_or_a_published_version_has_nothing_to_read(
+    contract, store
+):
+    from datasites_core.layout import manifest_key
+    from datasites_core.store import put_json
+
+    none = fetch.CollectContext(contract, None)
+    assert (none.read_blob("ab"), none.archive_ledger("d"), none.previous_files()) == (
+        None,
+        [],
+        {},
+    )
+    ctx = fetch.CollectContext(contract, None, store)
+    assert (
+        ctx.read_blob("ab" * 32),
+        ctx.archive_ledger("d"),
+        ctx.previous_files(),
+    ) == (None, [], {})
+    put_json(
+        store, manifest_key(contract.site, contract.id), {"current": "2026-10-01.gone"}
+    )
+    assert ctx.previous_files() == {}
+
+
+def test_a_context_reads_the_published_files_with_their_shards(contract, store):
+    import hashlib
+
+    from datasites_core.layout import blob_key, manifest_key, version_key
+    from datasites_core.store import dumps, put_json
+
+    body = dumps({"b.json": {"blob": "2"}})
+    shard = hashlib.sha256(body).hexdigest()
+    store.put(blob_key(shard), body, "application/json")
+    put_json(store, manifest_key(contract.site, contract.id), {"current": "v"})
+    put_json(
+        store,
+        version_key(contract.site, contract.id, "v"),
+        {
+            "files": {"a.json": {"blob": "1"}},
+            "file_shards": {"0": shard, "1": "f" * 64},
+        },
+    )
+    assert fetch.CollectContext(contract, None, store).previous_files() == {
+        "a.json": {"blob": "1"},
+        "b.json": {"blob": "2"},
+    }

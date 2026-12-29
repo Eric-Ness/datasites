@@ -1,5 +1,7 @@
 """The USGS request layer: URL-sized id batches, and retries that honor Retry-After exactly."""
 
+from datetime import date
+
 import httpx
 import pytest
 
@@ -54,3 +56,42 @@ def test_retries_give_up_and_client_errors_are_not_retried(monkeypatch):
     with pytest.raises(httpx.HTTPStatusError):
         usgs.get_csv(FakeCtx(), "daily", {})
     assert waits == []
+
+
+def test_dropped_connections_back_off_and_then_give_up(monkeypatch):
+    waits = []
+    monkeypatch.setattr(usgs.time, "sleep", waits.append)
+
+    def dropped(url, **_):
+        raise httpx.ConnectError("dropped")
+
+    monkeypatch.setattr(usgs, "request", dropped)
+    ctx = FakeCtx()
+    with pytest.raises(httpx.ConnectError):
+        usgs.get_csv(ctx, "daily", {})
+    assert (
+        waits[:3] == [5.0, 15.0, 45.0]
+        and len(waits) == usgs.ATTEMPTS - 1
+        and ctx.requests == usgs.ATTEMPTS
+    )
+
+
+def test_answers_with_missing_columns_are_refused():
+    with pytest.raises(ValueError, match="missing columns \\['b'\\]"):
+        usgs.read_csv(b"a\n1\n", ["a", "b"])
+
+
+@pytest.mark.parametrize(
+    "site, limit, message",
+    [
+        ("XX-1", 10, "no USGS daily discharge series"),
+        ("USGS-01646500", 1, "a full page"),
+    ],
+)
+def test_an_empty_or_cut_off_series_list_is_an_error(monkeypatch, site, limit, message):
+    row = {c: "" for c in usgs.SERIES_COLUMNS} | {"monitoring_location_id": site}
+    body = ",".join(row) + "\n" + ",".join(row.values()) + "\n"
+    monkeypatch.setattr(usgs, "get", lambda ctx, url, params: body.encode())
+    monkeypatch.setattr(usgs, "PAGE_LIMIT", limit)
+    with pytest.raises(RuntimeError, match=message):
+        usgs.collect_gages(FakeCtx(), date(2025, 9, 20))

@@ -304,3 +304,107 @@ def test_fetching_stops_at_the_time_budget_and_keeps_what_it_has(monkeypatch):
     assert not any(k.startswith("vote/") for k in raw)
     assert json.loads(raw[rc.LISTING])["missing"] == {"house": 8, "senate": 3}  # counted, for the next run
     assert "legislators/current" in raw
+
+
+def test_a_missing_file_is_none_and_other_errors_stop_the_run():
+    class Broken(FakeChambers):
+        def get(self, url, timeout=120):
+            raise httpx.HTTPStatusError(
+                "x",
+                request=httpx.Request("GET", url),
+                response=httpx.Response(self.status),
+            )
+
+    ctx = Broken()
+    ctx.status = 404
+    assert rc._get(ctx, rc.HOUSE.format(year=2026, roll=1)) is None
+    ctx.status = 500
+    with pytest.raises(httpx.HTTPStatusError):  # not throttling: a real error
+        rc._chamber(ctx, "house", {}, float("inf"))
+
+
+def test_a_year_with_many_votes_is_searched_upward():
+    assert rc.house_rolls(FakeChambers(house_2026=700), 2026, 0) == 700
+    with pytest.raises(RuntimeError, match="more than 4,000"):
+        rc.house_rolls(FakeChambers(house_2026=10**6), 2026, 0)
+
+
+def test_a_past_congress_fetched_in_full_is_not_listed_again():
+    ctx = FakeChambers()
+    wanted = rc._senate_votes(ctx, {("senate", 110, 1): {1, 2, 3}})
+    assert [w[:4] for w in wanted if w[1] == 110] == [
+        ("senate", 110, 1, n) for n in (3, 2, 1)
+    ]
+    assert not any("vote_menu_110_1" in u for u in ctx.urls) and any(
+        "vote_menu_110_2" in u for u in ctx.urls
+    )
+
+
+def test_a_listed_vote_that_is_not_there_stops_the_run(monkeypatch):
+    monkeypatch.setattr(
+        rc,
+        "_senate_votes",
+        lambda ctx, have: [("senate", 119, 1, 9, rc.SENATE.format(c=119, s=1, n=9))],
+    )
+    with pytest.raises(
+        RuntimeError, match="senate vote 119-1 #9 is listed but missing"
+    ):
+        rc._chamber(FakeChambers(), "senate", {}, float("inf"))
+
+
+def test_change_detection_looks_at_votes_only():
+    assert (
+        rc.normalize(rc.LISTING, b"x")
+        == rc.normalize("legislators/current", b"x")
+        == b""
+    )
+    assert rc.normalize("vote/house/119/2/1", b"x") == b"x"
+
+
+def test_vote_files_missing_their_parts_are_rejected(members):
+    assert rc.Members(
+        b'[{"id": {"lis": "S1"}, "name": {}, "terms": []}]', b"[]"
+    )  # nobody to match: skipped
+    with pytest.raises(ValueError, match="no vote-metadata"):
+        rc.parse_house(b"<rollcall-vote/>", members, "u")
+    body = fixture("house_2025_roll362.xml")
+    at = body.index(b"<legislator")
+    end = body.index(b"</legislator>", at) + len(b"</legislator>")
+    with pytest.raises(ValueError, match="a recorded vote without a legislator"):
+        rc.parse_house(body[:at] + body[end:], members, "u")
+
+
+def test_published_votes_must_be_readable_and_unchanged(day_one):
+    legislators = {
+        f"legislators/{k}": fixture(f"legislators_{k}_1989_1990.json")
+        for k in ("current", "historical")
+    }
+    path = "house/119/2/0001.json"
+    listing = {
+        rc.LISTING: json.dumps(
+            {"files": {path: f"blob:{path}"}, "missing": {}}
+        ).encode()
+    }
+    with pytest.raises(ValueError, match="no votes"):
+        rc.build(legislators)
+    with pytest.raises(RuntimeError, match="only be read inside a datasites run"):
+        rc.build(legislators | listing)
+    with pytest.raises(RuntimeError, match=f"changed during the run, e.g. {path}"):
+        rc.build(legislators | listing, FakeChambers())
+    with pytest.raises(RuntimeError, match=f"can't be read, e.g. {path}"):
+        rc._read(FakeChambers(), {path: {"blob": "gone"}}, [path])
+
+
+def test_a_published_csv_with_a_vote_its_index_lacks_is_not_used():
+    body = (
+        ",".join(rc.CSV_COLUMNS)
+        + "\n"
+        + ",".join(["house", "119", "2", "9", *["x"] * (len(rc.CSV_COLUMNS) - 4)])
+        + "\n"
+    )
+    assert (
+        rc._published_rows(
+            body.encode(), {"p": {"session": 2, "roll": 1, "totals": {}}}
+        )
+        is None
+    )

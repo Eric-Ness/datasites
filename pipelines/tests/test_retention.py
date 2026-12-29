@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from datasites_core.layout import blob_key, manifest_key, version_key
 from datasites_core.publish import run_dataset
 from datasites_core.retention import CANDIDATES_KEY, collect_garbage, load_candidates, retained_versions
-from datasites_core.store import get_json
+from datasites_core.store import dumps, get_json, put_json
 
 from conftest import GL_URL, at
 
@@ -131,3 +131,42 @@ def test_raw_archives_named_in_pipeline_state_are_kept(contract, store, upstream
     age_everything(store, at(9))
     collect_garbage(store, now=at(10))
     assert not set(raw_keys) & set(load_candidates(store)["keys"])
+
+
+def test_everything_a_version_needs_is_kept_and_a_lost_candidate_is_skipped(store):
+    """A version can list its files in shards and its places in their own blob; the sweep must follow both."""
+    import hashlib
+
+    def blob(body: bytes) -> str:
+        digest = hashlib.sha256(body).hexdigest()
+        store.put(blob_key(digest), body, "application/json")
+        return digest
+
+    data, places, unused = blob(b"data"), blob(b"places"), blob(b"unused")
+    shard = blob(dumps({"a.json": {"blob": data}}))
+    put_json(store, manifest_key("s", "d"), {"current": "2026-10-01.a"})
+    put_json(
+        store,
+        version_key("s", "d", "2026-10-01.a"),
+        {"files": {}, "file_shards": {"0": shard}, "locations_blob": places},
+    )
+    put_json(
+        store, manifest_key("s", "empty"), None
+    )  # a manifest file with nothing in it
+    put_json(
+        store,
+        CANDIDATES_KEY,
+        {
+            "marked_at": "2026-10-20T00:00:00Z",
+            "keys": [blob_key(unused), blob_key("0" * 64)],
+        },
+    )
+    age_everything(store, datetime(2026, 10, 1, tzinfo=timezone.utc))
+    report = collect_garbage(store, datetime(2026, 10, 24, tzinfo=timezone.utc))
+    assert report.objects_deleted == [blob_key(unused)] and report.versions_kept == 1
+    assert store.get(blob_key(unused)) is None
+    assert all(store.get(blob_key(d)) for d in (data, places, shard))
+    assert (
+        report.summary()
+        == "GC OK (1 versions kept, 0 expired; 1 unreferenced objects deleted, 0 newly marked, 0 spared)"
+    )

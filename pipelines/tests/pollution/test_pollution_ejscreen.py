@@ -226,3 +226,31 @@ def test_a_missing_member_is_not_retried():
     with pytest.raises(ValueError, match="not in the archive"):
         ejscreen.read_member_patiently(RangeCtx({"u": _zip({"a.csv": b"x"})}), "u", "b.csv", sleep=waits.append)
     assert waits == []
+
+
+def test_damaged_archives_fail():
+    good = _zip({"2017/EJ.csv": _csv(2017, [ROW])})
+
+    def read(outer):
+        return ejscreen.read_member(RangeCtx({"u": bytes(outer)}), "u", "2017/EJ.csv")
+
+    assert read(good)
+    with pytest.raises(ValueError, match="no end of central directory"):
+        read(good.replace(b"PK\x05\x06", b"XXXX"))
+    with pytest.raises(ValueError, match="no local header"):
+        at = (
+            good.index(b"2017/EJ.csv") - 30
+        )  # a local header is 30 bytes and then the name
+        read(good[:at] + b"XXXX" + good[at + 4 :])
+    method = bytearray(good)
+    at = (
+        method.rindex(b"2017/EJ.csv") - 46 + 10
+    )  # the central directory's copy: 46 bytes, the method at 10
+    method[at : at + 2] = b"\x0c\x00"  # bzip2, which the reader doesn't handle
+    with pytest.raises(ValueError, match="compression method 12"):
+        read(method)
+
+
+def test_a_zip_with_two_csvs_fails():
+    with pytest.raises(ValueError, match="expected one CSV"):
+        ejscreen._csv_bytes(_zip({"a.csv": b"x", "b.csv": b"y"}))
