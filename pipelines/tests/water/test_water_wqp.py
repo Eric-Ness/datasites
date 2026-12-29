@@ -260,7 +260,8 @@ def test_the_reducer_covers_every_archived_state(tmp_path, monkeypatch, capsys):
         len(capsys.readouterr().out.splitlines()) == 4
     )  # sites and measures for each state
     assert wqp_reduce.main(["--src", str(tmp_path), "--states", "24"]) == 0
-    assert "from 1 results" in capsys.readouterr().out
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2 and all("from 1 results" in line for line in lines)  # that state only
 
 
 def test_missing_or_unknown_archives_are_named():

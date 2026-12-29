@@ -122,3 +122,5 @@ def test_bbox_covers_every_exterior():
         [SQUARE_CW, [(5, -5), (5, 6), (6, 6), (6, -5), (5, -5)]], "t"
     )
     assert bbox_of(polys) == (0, -5, 6, 6)
+    wide = [(0, 0), (0, 2), (9, 2), (9, 0), (0, 0)]
+    assert bbox_of([[wide]]) == (0, 0, 9, 2)
