@@ -2302,7 +2302,7 @@
     "description": "Every recorded vote of the US House (1990 on) and Senate (1989 on): for each vote the question, the measure, the result and totals, and how every member voted, with Bioguide IDs. One file per vote, an index per chamber and Congress, and a CSV of every member's vote per chamber and Congress for bulk use. The history fills in over the first weeks of daily runs; index.json says how many votes are still to fetch.",
     "notes": [],
     "cadence": "P1D",
-    "check_every": "PT20H",
+    "check_every": "P1D",
     "sla": "P45D",
     "discontinued": false,
     "needs_credentials": false,

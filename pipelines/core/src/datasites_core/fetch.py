@@ -70,6 +70,7 @@ def request(
     retries: int = RETRIES,
     timeout: float = 120,
     max_wait: float = MAX_WAIT,
+    final: Callable[[httpx.Response], bool] | None = None,
 ) -> httpx.Response:
     """GET with retries on transport errors, 429 and 5xx. Raises on other errors.
 
@@ -81,6 +82,9 @@ def request(
     A client error (4xx) is never retried, but one that follows a timeout or 5xx on the same request is raised
     from that earlier failure: a source under strain can answer a request it served the day before with a 400
     (the World Bank API did on 2026-11-14), and the chain lets the CLI count it as the source being down.
+
+    `final` marks an error answer that a retry can't change (a source that says "no such file" with a 500): it is
+    raised at once.
     """
     all_headers = {"User-Agent": user_agent(), **(headers or {})}
     backoff = BACKOFF_START
@@ -102,7 +106,7 @@ def request(
         else:
             if res.status_code == 304:
                 return res
-            if res.status_code not in RETRY_STATUSES or attempt == retries:
+            if res.status_code not in RETRY_STATUSES or attempt == retries or (final is not None and final(res)):
                 try:
                     res.raise_for_status()
                 except httpx.HTTPStatusError as err:
@@ -185,9 +189,10 @@ class CollectContext:
                 files.update(json.loads(found[0]))
         return files
 
-    def get(self, url: str, *, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None, timeout: float = 120) -> bytes:
+    def get(self, url: str, *, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None, timeout: float = 120,
+            final: Callable[[httpx.Response], bool] | None = None) -> bytes:
         self.requests += 1
-        return request(url, params=params, headers=headers, timeout=timeout).content
+        return request(url, params=params, headers=headers, timeout=timeout, final=final).content
 
     def get_json(self, url: str, **kwargs: Any) -> Any:
         import json
