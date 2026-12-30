@@ -8,7 +8,9 @@ description: >-
   per chamber and Congress, and a CSV of every member's vote per chamber and Congress for bulk use. The
   history fills in over the first weeks of daily runs; index.json says how many votes are still to fetch.
 pipeline: datasites_voting.roll_calls
-check_every: PT20H               # daily; both chambers post a vote's record within minutes of it
+# Daily; both chambers post a vote's record within minutes of it. Not shorter than P1D: the API calls a dataset late
+# after twice check_every plus 6 hours, and the one miss --alert-after 2 allows leaves 48 hours between checks.
+check_every: P1D
 cadence: P1D
 sla: P45D                        # Congress can go weeks without a recorded vote (August, election recess)
 raw_archive_max_mb: 100

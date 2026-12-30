@@ -56,6 +56,18 @@ def test_gives_up_after_the_last_retry_and_never_retries_client_errors(monkeypat
     assert waits == []
 
 
+def test_a_final_answer_is_raised_at_once_and_others_still_retry(monkeypatch):
+    """The House Clerk says "no such vote" with a 500: retrying it for four minutes can't change it."""
+    ctx = fetch.CollectContext(contract=None, now=None)
+    waits = _answers(monkeypatch, [(500, {})])
+    with pytest.raises(httpx.HTTPStatusError):
+        ctx.get("https://api.example.test/x", final=lambda res: res.content == b"ok")
+    assert waits == []
+    waits = _answers(monkeypatch, [(500, {}), (200, {})])
+    assert ctx.get("https://api.example.test/x", final=lambda res: res.content == b"other") == b"ok"
+    assert waits == [2.0]
+
+
 def test_retry_after_accepts_seconds_and_http_dates():
     now = datetime(2026, 10, 24, 12, 0, 0, tzinfo=timezone.utc)
     assert fetch.retry_after_seconds("120", now) == 120

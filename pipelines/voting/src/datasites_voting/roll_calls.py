@@ -98,12 +98,12 @@ def house_url(congress: int, session: int, roll: int) -> str:
 MARKERS = {"clerk.house.gov": b"<rollcall-vote", "www.senate.gov": b"<roll_call_vote"}
 
 
-def _get(ctx: Any, url: str, marker: bytes | None = None) -> bytes | None:
+def _get(ctx: Any, url: str, marker: bytes | None = None, **options: Any) -> bytes | None:
     """A vote or menu file, or None if it doesn't exist. Neither chamber answers 404 for a vote it hasn't
-    taken: the Clerk sends 200 with '<xml>Error sanitizing file ...</xml>', the Senate redirects to a web
-    page. So a vote file exists only if its body is a vote record."""
+    taken: the Clerk sent 200 with '<xml>Error sanitizing file ...</xml>' until late December 2026 and a 500 since
+    (see _house_has), the Senate redirects to a web page. So a vote file exists only if its body is a vote record."""
     try:
-        body = ctx.get(url, timeout=60)
+        body = ctx.get(url, timeout=60, **options)
     except httpx.HTTPStatusError as err:
         if err.response.status_code == 404:
             return None
@@ -117,22 +117,40 @@ def _get(ctx: Any, url: str, marker: bytes | None = None) -> bytes | None:
     return body
 
 
+def _no_such_vote(res: httpx.Response) -> bool:
+    """Since 2026-12-29 the Clerk answers for a vote it hasn't taken with a 500 and 'The vote file could not be read.
+    Please try again later.' (before, a 200: see _get)."""
+    return res.status_code == 500 and b"vote file could not be read" in res.content
+
+
+def _house_has(ctx: Any, year: int, roll: int) -> bool:
+    """Whether a House roll call exists. Only for looking past the known votes: the Clerk could send the same 500 for
+    a real vote it can't read, so fetching a vote known to exist still treats it as the site being down. A new vote
+    missed that way is found by the next run."""
+    try:
+        return _get(ctx, HOUSE.format(year=year, roll=roll), final=_no_such_vote) is not None
+    except httpx.HTTPStatusError as err:
+        if _no_such_vote(err.response):
+            return False
+        raise
+
+
 def house_rolls(ctx: Any, year: int, known: int) -> int:
     """How many roll calls the House has taken in a year: the highest N with roll N present, searched upward
     from the highest one already published (one request when nothing is new)."""
-    if known and _get(ctx, HOUSE.format(year=year, roll=known + 1)) is None:
+    if known and not _house_has(ctx, year, known + 1):
         return known
     low, high = max(known, 0), max(known, 0) + 64
-    while _get(ctx, HOUSE.format(year=year, roll=high)) is not None:
+    while _house_has(ctx, year, high):
         low, high = high, high * 2
         if high > 4000:
             raise RuntimeError(f"House {year}: more than 4,000 roll calls?")
     while high - low > 1:  # roll `low` exists (or is 0), roll `high` doesn't
         mid = (low + high) // 2
-        if _get(ctx, HOUSE.format(year=year, roll=mid)) is None:
-            high = mid
-        else:
+        if _house_has(ctx, year, mid):
             low = mid
+        else:
+            high = mid
     return low
 
 

@@ -20,6 +20,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from datasites_core.cli import upstream_down
 from datasites_core.contracts import load_contract
 from datasites_core.outputs import Kept
 from datasites_core.validate import validate_files
@@ -85,11 +86,18 @@ def test_congress_and_session_from_the_year():
     assert rc.house_url(119, 2, 7) == "https://clerk.house.gov/evs/2026/roll007.xml"
 
 
+def no_such_house_vote(url):
+    """The Clerk's answer for a vote it hasn't taken, since 2026-12-29."""
+    response = httpx.Response(500, content=b"The vote file could not be read. Please try again later.")
+    return httpx.HTTPStatusError("500", request=httpx.Request("GET", url), response=response)
+
+
 class FakeChambers:
     """ctx serving the fixtures: House 2026 has `house_2026` votes, 2025 has 3, earlier years none; the Senate
     has three 119-2 votes; everything else is the chambers' 'no such vote' answers."""
 
     now = datetime(2026, 11, 26, tzinfo=timezone.utc)
+    old_clerk = False  # the Clerk's answer for a missing vote before 2026-12-29: 200 with an error body
 
     def __init__(self, previous=None, house_2026=5):
         self.previous = previous or {}
@@ -104,7 +112,7 @@ class FakeChambers:
         self.reads.append(sha.removeprefix("blob:"))
         return self.previous.get(sha.removeprefix("blob:"))
 
-    def get(self, url, timeout=120):
+    def get(self, url, timeout=120, final=None):
         self.urls.append(url)
         if "congress-legislators" in url:
             return fixture("legislators_current_1989_1990.json" if "current" in url else "legislators_historical_1989_1990.json")
@@ -112,7 +120,9 @@ class FakeChambers:
             year, roll = int(url.split("/evs/")[1][:4]), int(url.rsplit("roll", 1)[1][:-4])
             limit = {2026: self.house_2026, 2025: 3}.get(year, 0)
             if roll > limit:
-                return b'<xml>Error sanitizing file "x". Please try again.</xml>'
+                if self.old_clerk:
+                    return b'<xml>Error sanitizing file "x". Please try again.</xml>'
+                raise no_such_house_vote(url)
             body = fixture("house_2025_roll362.xml").decode()
             congress, session = rc.congress_of(year)
             body = body.replace("<rollcall-num>362</rollcall-num>", f"<rollcall-num>{roll}</rollcall-num>")
@@ -136,11 +146,36 @@ def no_pause(monkeypatch):
     monkeypatch.setattr(rc, "PAUSE_S", {"house": 0, "senate": 0})
 
 
-def test_missing_votes_are_recognised_by_their_body():
+@pytest.mark.parametrize("old_clerk", [True, False])
+def test_missing_votes_are_recognised_by_the_clerks_answer(old_clerk):
     ctx = FakeChambers()
-    assert rc._get(ctx, "https://clerk.house.gov/evs/2026/roll999.xml") is None
-    assert rc._get(ctx, "https://clerk.house.gov/evs/2026/roll001.xml") is not None
+    ctx.old_clerk = old_clerk
+    assert not rc._house_has(ctx, 2026, 999) and rc._house_has(ctx, 2026, 1)
     assert rc.house_rolls(ctx, 2026, 0) == 5 and rc.house_rolls(ctx, 2026, 5) == 5
+    assert rc.house_rolls(ctx, 2027, 0) == 0  # a new year, before its first vote
+
+
+def test_the_clerks_no_such_vote_answer_for_a_known_vote_is_an_outage():
+    """The same 500 for every vote means the site can't read its files: keep the last version, don't call it done."""
+
+    class Unreadable(FakeChambers):
+        def get(self, url, timeout=120, final=None):
+            raise no_such_house_vote(url)
+
+    with pytest.raises(httpx.HTTPStatusError) as err:
+        rc._chamber(Unreadable(), "house", {("house", 119, 2): {1, 2, 3, 4, 5}}, float("inf"))
+    assert upstream_down(err.value)
+
+
+def test_other_500s_while_looking_for_new_votes_are_an_outage():
+    class Down(FakeChambers):
+        def get(self, url, timeout=120, final=None):
+            response = httpx.Response(500, content=b"Internal Server Error")
+            assert not final(response)  # so the fetcher retries it
+            raise httpx.HTTPStatusError("500", request=httpx.Request("GET", url), response=response)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        rc.house_rolls(Down(), 2026, 5)
 
 
 def test_first_run_takes_the_newest_votes_first_and_counts_the_rest(monkeypatch):
@@ -255,7 +290,7 @@ def test_a_throttled_chamber_is_left_alone_and_the_rest_is_kept(monkeypatch):
     monkeypatch.setattr(rc, "PER_RUN", {"house": 100, "senate": 100})
 
     class Throttled(FakeChambers):
-        def get(self, url, timeout=120):
+        def get(self, url, timeout=120, final=None):
             if "vote_119_2_00002" in url:
                 raise httpx.HTTPStatusError("403", request=httpx.Request("GET", url), response=httpx.Response(403))
             return super().get(url, timeout)
@@ -272,7 +307,7 @@ def test_a_throttled_chamber_is_left_alone_and_the_rest_is_kept(monkeypatch):
 @pytest.mark.parametrize(("known", "left", "total"), [({"house": 9, "senate": 40}, 40, 40), (None, None, None), ({"house": 9, "senate": 0}, 0, 0)])
 def test_a_chamber_that_will_not_list_its_votes_is_not_counted_as_complete(day_one, known, left, total):
     class Blocked(FakeChambers):
-        def get(self, url, timeout=120):
+        def get(self, url, timeout=120, final=None):
             if "senate.gov" in url:
                 raise httpx.HTTPStatusError("403", request=httpx.Request("GET", url), response=httpx.Response(403))
             return super().get(url, timeout)
@@ -308,7 +343,7 @@ def test_fetching_stops_at_the_time_budget_and_keeps_what_it_has(monkeypatch):
 
 def test_a_missing_file_is_none_and_other_errors_stop_the_run():
     class Broken(FakeChambers):
-        def get(self, url, timeout=120):
+        def get(self, url, timeout=120, final=None):
             raise httpx.HTTPStatusError(
                 "x",
                 request=httpx.Request("GET", url),
