@@ -62,7 +62,8 @@ jobs:
           --target "${{ inputs.target || 'production' }}"
           ${{ inputs.force && '--force' || '' }}
           --summary "$GITHUB_STEP_SUMMARY"
+          --report "$RUNNER_TEMP/ingest-report.txt"
           --alert-after 2
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
-        run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true
+        run: bash ../.github/scripts/ping-result.sh "${{ job.status }}" "$RUNNER_TEMP/ingest-report.txt"

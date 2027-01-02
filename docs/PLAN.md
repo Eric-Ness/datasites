@@ -194,8 +194,8 @@ checks: { rows_min_ratio: 0.995, ranges: { tavg_f: [-60, 130] }, max_null_fracti
 ### Monitoring
 
 1. **Dead-man switches (tickharbor.net, a self-hosted healthchecks.io-style monitor).** Every workflow pings when it starts and finishes. This catches GitHub skipping a scheduled run, which it sometimes does, and schedules disabled after 60 days without activity.
-2. **The freshness check** runs every 15 minutes and marks each dataset `ok`, `late`, `stale-upstream`, `failing`, `blocked` or `discontinued`.
-3. **The status endpoint** `https://api.<site>/v1/status` is polled by an external uptime monitor and shown on each site's status page.
+2. **The freshness check** runs every 15 minutes and marks each dataset `ok`, `late`, `stale-upstream`, `failing`, `blocked` or `discontinued`. It pages only when a dataset's data is overdue; the ingest checks say at once when a run fails, and whose problem it is.
+3. **Website checks** (tickharbor) load each site and `https://api.<site>/v1/status` from outside. These count toward uptime; the ingest and freshness checks don't. The status is also shown on each site's status page.
 
 Alerts go to email and phone push.
 

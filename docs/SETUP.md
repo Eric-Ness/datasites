@@ -99,7 +99,7 @@ Alerts go through [tickharbor.net](https://tickharbor.net), our own cron monitor
 - `/start` when a run begins;
 - `/fail` or `/<exit code>` with the result.
 
-Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`. The API's freshness cron pings `HEALTHCHECK_URL` (or `/fail`) every 15 minutes. If a secret is missing, that ping is skipped.
+Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`, with the run's report as the body (`.github/scripts/ping-result.sh`). The API's freshness cron pings `HEALTHCHECK_URL` (or `/fail`) every 15 minutes. If a secret is missing, that ping is skipped.
 
 **Setting up the checks.** Create one check per row in the tickharbor dashboard, with the cron schedule (UTC) and grace below. The schedules copy the workflows' `cron:` lines. Each grace covers GitHub's scheduling delay, which has reached 1 h 41 min, plus the run's own length. Then paste each check's ping URL where the last column says.
 
@@ -125,7 +125,31 @@ Each ingest workflow pings `$HC_URL/start` and then `$HC_URL/0` or `$HC_URL/1`. 
 - A run time limit for the slow-run alert: 360 minutes for archive-echo (a full snapshot took 134 from a home connection), 60 minutes for water (runs can take that long), 20 minutes for wildfire (runs take 3 to 12, depending on how much fire data changed, and the workflow stops at 20), 30 minutes for election (while roll-calls fills in its history, a run fetches for up to 25 minutes and the workflow stops at 45; afterwards runs take about 3) and 10 minutes for the others (they take under 10).
 - A `datasites` tag on the checks, so `https://ping.tickharbor.net/api/v1/status?tag=datasites` shows them together.
 
-ingest-satellite also runs at 06:19 UTC to retry a dataset the 03:19 run missed. Its ping only moves the check's next due time to the following 03:19, so the check keeps the single 03:19 schedule.
+ingest-satellite also runs at 06:19 UTC to retry a dataset the 03:19 run missed, and the carbon, health, housing, justice, pollution and visualize workflows run again the day after each regular run for the same reason. Those pings only move the check's next due time to the following regular run, so each check keeps the schedule in the table.
+
+**What an alert means.** Three kinds of check answer three questions:
+
+| Checks | Question | Counts toward uptime |
+|---|---|---|
+| `datasites-site-*`, `datasites-api-*` (website checks, below) | Can visitors load the site and the API? | yes |
+| `datasites-ingest-*` | Did the data update, and if not, whose problem is it? | no |
+| `datasites-api-freshness` | Is any dataset's data overdue? | no |
+
+An ingest alert starts with one of these lines, then lists each dataset with the reason:
+
+- **Needs a fix: a source moved, refused our request, or sent data that failed our checks.** Change the pipeline or contract.
+- **A source is down and has missed more than one run.** Usually nothing to fix; it clears when the source is back.
+- **Needs a look: an error in our pipeline, or a source file it couldn't read.** Our code or storage, or a source that changed its format.
+
+One miss never pages: with `--alert-after 2`, a source that can't be reached or answers with an error is retried by the next run. Data that fails validation and errors in our own code page at once. The freshness check is the backstop: it pages when a dataset has gone twice its `check_every` plus 6 hours without a good check, or has failed three times before its first version.
+
+**Website checks.** In the dashboard, each is a check with "Website to watch" set, every 5 minutes, and no ping URL to paste anywhere. tickharbor fetches the page from outside and alerts after three failures in a row.
+
+| Check | URL | Page must contain |
+|---|---|---|
+| `datasites-site-<domain>`, one per site | `https://<domain>.dev/` | the site's name, e.g. `Climate Data` |
+| `datasites-api-<domain>`, one per site | `https://api.<domain>.dev/v1/status` | `"datasets"` |
+| `datasites-mcp` | `https://mcp.visualizedata.dev/` | `datasites MCP server` |
 
 The project's email and ntfy channels deliver the alerts.
 

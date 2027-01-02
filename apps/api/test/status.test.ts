@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { durationMs } from "../src/duration";
-import { datasetStatus, PING_ATTEMPTS, RECHECK_DELAYS_MS, runFreshnessCheck } from "../src/status";
+import { datasetStatus, FRESHNESS_MEANING, PING_ATTEMPTS, RECHECK_DELAYS_MS, runFreshnessCheck } from "../src/status";
 import { clearMemo, R2_RETRY_DELAYS_MS } from "../src/store";
 import { keys, type CatalogEntry, type PipelineState } from "../src/types";
 import { seededBucket } from "./fixtures";
@@ -91,14 +91,30 @@ describe("runFreshnessCheck (the 15-minute cron)", () => {
     expect(ping).toHaveBeenLastCalledWith(HC, expect.objectContaining({ method: "POST", body: "all datasets ok" }));
   });
 
-  it("pings /fail with the problems when a dataset is failing", async () => {
+  const old = "2026-10-21T08:00:00Z"; // 55 hours before now; overdue after 54 for a daily dataset
+  it.each([
+    ["late", { checked_at: old, last_success: old }, `late, last good check ${old}`],
+    ["failing", { last_success: old, consecutive_failures: 3, last_error: "HTTP 503" }, `failing, last good check ${old} (HTTP 503)`],
+    ["blocked", { last_success: old, blocked_version: "2026-10-22.cccccccccc" }, `blocked, last good check ${old}`],
+    ["blocked", { last_success: null, blocked_version: "2026-10-22.cccccccccc" }, "blocked, last good check never"],
+  ] as const)("pings /fail, and says the site is up, when a %s dataset is overdue", async (_status, overrides, message) => {
     const ping = vi.fn(async () => new Response("OK"));
     vi.stubGlobal("fetch", ping);
-    const problems = await runFreshnessCheck(envWith({ consecutive_failures: 3, last_error: "HTTP 503" }), now);
-    expect(problems).toEqual(["climatedata/co2-monthly: failing (HTTP 503)"]);
+    const problems = await runFreshnessCheck(envWith(overrides), now);
+    expect(problems).toEqual([`climatedata/co2-monthly: ${message}`]);
     const [url, init] = ping.mock.calls.at(-1) as unknown as [string, RequestInit];
     expect(url).toBe(`${HC}/fail`);
-    expect(init.body).toContain("climatedata/co2-monthly: failing");
+    expect(init.body).toBe(`climatedata/co2-monthly: ${message}\n\n${FRESHNESS_MEANING}`);
+  });
+
+  it.each([
+    ["failing", { consecutive_failures: 3, last_error: "HTTP 503" }],
+    ["blocked", { blocked_version: "2026-10-23.cccccccccc" }],
+  ])("leaves a %s dataset to its ingest check until its data is overdue", async (_status, overrides) => {
+    const ping = vi.fn(async () => new Response("OK"));
+    vi.stubGlobal("fetch", ping);
+    expect(await runFreshnessCheck(envWith(overrides), now)).toEqual([]);
+    expect(urls(ping)).toEqual([`${HC}/start`, HC]);
   });
 
   it("does not page for stale-upstream, which is the source's problem", async () => {
@@ -204,7 +220,7 @@ describe("runFreshnessCheck (the 15-minute cron)", () => {
   it("works without a ping URL configured", async () => {
     const ping = vi.fn();
     vi.stubGlobal("fetch", ping);
-    const env = { ...envWith({ consecutive_failures: 5 }), HEALTHCHECK_URL: undefined } as Env;
+    const env = { ...envWith({ consecutive_failures: 5, last_success: old }), HEALTHCHECK_URL: undefined } as Env;
     expect(await runFreshnessCheck(env, now)).toHaveLength(1);
     expect(ping).not.toHaveBeenCalled();
   });

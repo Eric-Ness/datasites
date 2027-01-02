@@ -143,7 +143,7 @@ def test_end_to_end_and_validation_blocks_kelvin(store, monkeypatch):
     monkeypatch.setattr(npc.time, "sleep", lambda _s: None)
     contract = relaxed("climatedata/world-capitals")
     monkeypatch.setattr(CollectContext, "get", FakeGet(answers()))
-    first = run_dataset(contract, store)
+    first = run_dataset(contract, store, now=NOW)
     assert first.outcome == "published", first.report.as_dict()
     assert first.report.status == "pass"
 
@@ -151,6 +151,6 @@ def test_end_to_end_and_validation_blocks_kelvin(store, monkeypatch):
     raw = capitals_raw()
     raw["power-fra"] = raw["power-fra"].replace(b'"202609":19.36', b'"202609":292.51')
     monkeypatch.setattr(CollectContext, "get", FakeGet(answers(raw)))
-    blocked = run_dataset(contract, store)
+    blocked = run_dataset(contract, store, now=NOW)
     assert blocked.outcome == "blocked"
     assert any(e.startswith("value:") and "outside" in e for e in blocked.report.errors), blocked.report.errors

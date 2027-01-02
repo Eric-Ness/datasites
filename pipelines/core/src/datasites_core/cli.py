@@ -2,13 +2,15 @@
 
 Exit codes: 0 published or unchanged, 2 blocked by validation, 1 error.
 
-With --alert-after N, a dataset whose source can't be reached (connection errors, timeouts, or 429/5xx after
-every retry) counts as an error only once it has failed N runs in a row; until then the run reports it as
-"upstream-down" and keeps serving the last version. Any other error fails the run at once. A dataset whose
-contract sets checks.row_drop_is_miss counts a row drop the same way ("upstream-short").
+With --alert-after N, a dataset whose source can't be reached or answers with an error status counts as an error only
+once it has failed N runs in a row; until then the run reports it as "upstream-down" and keeps serving the last
+version. Any other error fails the run at once. A dataset whose contract sets checks.row_drop_is_miss counts a row
+drop the same way ("upstream-short").
 
-With --only-missed, only datasets whose last run missed (consecutive_failures > 0) run, due or not; the rest are
-skipped without a request. A workflow's later retry run uses it (ingest-satellite at 06:19 UTC).
+With --only-missed, only datasets whose last run missed or was blocked run, due or not; the rest are skipped without a
+request. A workflow's later retry run uses it (ingest-satellite at 06:19 UTC; the day after for weekly workflows).
+
+With --report FILE, the run writes whose problem any failure is (alerts.py), for the workflow to send to tickharbor.
 """
 
 from __future__ import annotations
@@ -22,12 +24,10 @@ from pathlib import Path
 
 from datetime import datetime, timedelta, timezone
 
-import httpx
-
 from . import durations
+from .alerts import CHANGED, RunReport, Trouble, classify, describe, source_error
 from .contracts import ContractError, all_contracts, load_contract, site_contracts
 from .publish import RunResult, load_state, run_dataset, set_current
-from .fetch import RETRY_STATUSES
 from .store import TARGETS, open_store
 
 
@@ -75,27 +75,25 @@ def due_slack(check_every: timedelta) -> timedelta:
 
 
 def upstream_down(err: BaseException) -> bool:
-    """True when err, or an error it was raised from, is the source being unreachable rather than a bug or bad data."""
-    seen: set[int] = set()
-    e: BaseException | None = err
-    while e is not None and id(e) not in seen:
-        seen.add(id(e))
-        if isinstance(e, httpx.TransportError):
-            return True
-        if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in RETRY_STATUSES:
-            return True
-        e = e.__cause__ or e.__context__
-    return False
+    """True when err came from a source's answer (or the lack of one) rather than from our code or storage.
+
+    Any error status counts, not only 429 and 5xx: the World Bank API answered a request it serves every day with a 400
+    on 2026-11-14 and 2027-01-02, and was fine minutes later. A link that has really moved fails the next run too.
+    """
+    return source_error(err) is not None
 
 
-def not_due(contract, store, now: datetime) -> bool:
-    """True when the last successful check is more recent than the contract's check_every allows."""
-    checked = load_state(store, contract).get("checked_at")
-    if not checked:
+def not_due(contract, store, now: datetime, slack: timedelta = timedelta(0)) -> bool:
+    """True when the last successful check is more recent than the contract's check_every allows. A blocked dataset is
+    always due: skipping it would end the run green, and the ingest check would read as recovered. slack widens
+    due_slack, up to half of check_every."""
+    state = load_state(store, contract)
+    checked = state.get("checked_at")
+    if not checked or state.get("blocked_version"):
         return False
     elapsed = now - datetime.fromisoformat(checked.replace("Z", "+00:00"))
     every = durations.parse(contract.check_every)
-    return elapsed < every - due_slack(every)
+    return elapsed < every - max(due_slack(every), min(slack, every / 2))
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -105,6 +103,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     skipped = 0
     down: list[tuple[str, str]] = []
     needs_credentials: list[str] = []
+    report = RunReport()
+    slack = durations.parse(args.due_slack) if args.due_slack else timedelta(0)
     now = datetime.now(timezone.utc)
     for ref in _refs(args.dataset):
         try:
@@ -119,31 +119,41 @@ def cmd_run(args: argparse.Namespace) -> int:
                 print(json.dumps({"dataset": ref, "outcome": "needs-credentials", "missing": missing}))
                 continue
             if args.only_missed:
-                if not load_state(store, contract).get("consecutive_failures", 0):
+                state = load_state(store, contract)
+                if not state.get("consecutive_failures") and not state.get("blocked_version"):
                     skipped += 1
                     print(json.dumps({"dataset": ref, "outcome": "not-missed"}))
                     continue
-            elif not args.force and not_due(contract, store, now):
+            elif not args.force and not_due(contract, store, now, slack):
                 skipped += 1
                 print(json.dumps({"dataset": ref, "outcome": "not-due", "check_every": contract.check_every}))
                 continue
             result = run_dataset(contract, store, run_url=_run_url(), alert_after=args.alert_after)
             print(json.dumps(result.as_dict()))
+            errors = result.report.errors if result.report else []
             if result.outcome == "upstream-short":
-                down.append((ref, result.report.errors[0] if result.report else "row count fell"))
+                down.append((ref, errors[0]))
+                report.retrying.append(Trouble(ref, CHANGED, errors[0]))
                 continue
+            if result.outcome == "blocked":
+                report.failed.append(Trouble(ref, CHANGED, "failed our checks: " + "; ".join(errors)))
             results.append(result)
         except Exception as err:  # keep going so one broken source doesn't stop the others
             message = f"{type(err).__name__}: {err}"
             misses = load_state(store, contract).get("consecutive_failures", 0) if upstream_down(err) else None
             if misses is not None and misses < args.alert_after:
                 down.append((ref, message))
+                report.retrying.append(Trouble(ref, classify(err), describe(err), misses))
                 print(json.dumps({"dataset": ref, "outcome": "upstream-down", "error": str(err), "misses": misses, "alert_after": args.alert_after}))
                 continue
             failures.append((ref, message))
+            report.failed.append(Trouble(ref, classify(err), describe(err), misses or 0))
             print(json.dumps({"dataset": ref, "outcome": "error", "error": str(err)}), file=sys.stderr)
     if args.summary:
         _summary(results, failures, args.summary, down)
+    if args.report:
+        report.checked = len(results)
+        Path(args.report).write_text(report.text(_run_url()), encoding="utf-8")
     if failures:
         return 1
     if any(r.outcome == "blocked" for r in results):
@@ -212,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("dataset", help="<site>/<dataset> or <site>")
     run.add_argument("--target", choices=TARGETS, default="local")
     run.add_argument("--summary", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
+    run.add_argument("--due-slack", metavar="DURATION", help="count a dataset as due this much early, e.g. P2D (at most half its check_every)")
+    run.add_argument("--report", help="write a short plain-text report to this file, for the monitor's ping")
     run.add_argument("--force", action="store_true", help="run even if the dataset was checked within its check_every")
     run.add_argument(
         "--only-missed", action="store_true",

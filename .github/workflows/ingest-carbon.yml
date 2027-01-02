@@ -3,12 +3,15 @@ name: ingest-carbon
 # Weekly check of every carbondata.dev dataset. The sources change yearly (Hub, eGRID, USEEIO, DESNZ,
 # Global Carbon Budget) or about monthly (Ember), and Zenodo serves its files in full on every request,
 # so the contracts set check_every: P7D and this runs once a week.
+# --alert-after 2: a source that fails once keeps its last version, and the next day's run retries it; a second miss in a
+# row pages. --due-slack P2D: after such a retry the next regular run comes a day early, and must still check it.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 
 on:
   schedule:
     - cron: "41 6 * * 2" # Tuesdays 06:41 UTC; odd minutes avoid GitHub's top-of-the-hour queue
+    - cron: "41 6 * * 3" # Wednesdays: retries a dataset the last run missed or blocked; skips the rest without a request
   workflow_dispatch:
     inputs:
       dataset:
@@ -59,7 +62,10 @@ jobs:
           uv run --frozen datasites run "${{ inputs.dataset || 'carbondata' }}"
           --target "${{ inputs.target || 'production' }}"
           ${{ inputs.force && '--force' || '' }}
+          ${{ github.event.schedule == '41 6 * * 3' && '--only-missed' || '--due-slack P2D' }}
+          --alert-after 2
           --summary "$GITHUB_STEP_SUMMARY"
+          --report "$RUNNER_TEMP/ingest-report.txt"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
-        run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true
+        run: bash ../.github/scripts/ping-result.sh "${{ job.status }}" "$RUNNER_TEMP/ingest-report.txt"

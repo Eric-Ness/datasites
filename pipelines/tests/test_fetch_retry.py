@@ -126,7 +126,7 @@ def test_a_client_error_after_a_server_error_is_chained_but_a_first_one_is_not(m
     with pytest.raises(httpx.HTTPStatusError) as caught:
         fetch.request("https://api.example.test/x")
     assert caught.value.__cause__ is None
-    assert not cli.upstream_down(caught.value)  # a 400 out of the blue is our bug or a changed API: fail at once
+    assert cli.upstream_down(caught.value)  # the World Bank does this for a few minutes: one miss is allowed
 
 
 def test_a_conditional_request_sends_what_it_knows_and_keeps_it_on_a_304(monkeypatch):

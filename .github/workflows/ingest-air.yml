@@ -7,6 +7,8 @@ name: ingest-air
 #     Once a day is plenty: AirNow's daily file for a date settles about a day later.
 #   - county-aqi-annual is a few 304s except after EPA's twice-yearly AirData release.
 #   - embassy-daily checks about 722 yearly files once a week; its first run downloads 485 MB, so dispatch it on its own.
+# --alert-after 2: a source that fails once keeps its last version, and the next day's run tries again; a second miss in
+# a row pages.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 
@@ -73,7 +75,9 @@ jobs:
           uv run --frozen datasites run "${{ inputs.dataset || 'airdata' }}"
           --target "${{ inputs.target || 'production' }}"
           ${{ inputs.force && '--force' || '' }}
+          --alert-after 2
           --summary "$GITHUB_STEP_SUMMARY"
+          --report "$RUNNER_TEMP/ingest-report.txt"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
-        run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true
+        run: bash ../.github/scripts/ping-result.sh "${{ job.status }}" "$RUNNER_TEMP/ingest-report.txt"

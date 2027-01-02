@@ -78,7 +78,7 @@ jobs:
           esac
           uv run --frozen datasites run "${{ inputs.dataset || 'satellitedata' }}" \
             --target "${{ inputs.target || 'production' }}" \
-            $mode --alert-after 2 --summary "$GITHUB_STEP_SUMMARY"
+            $mode --alert-after 2 --summary "$GITHUB_STEP_SUMMARY" --report "$RUNNER_TEMP/ingest-report.txt"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
-        run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true
+        run: bash ../.github/scripts/ping-result.sh "${{ job.status }}" "$RUNNER_TEMP/ingest-report.txt"

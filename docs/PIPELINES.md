@@ -187,6 +187,7 @@ Each domain has `.github/workflows/ingest-<domain>.yml`. Copy `ingest-climate.ym
 
 - **Gate:** the job must be gated on `vars.INGEST_ENABLED == 'true'`.
 - **Schedule:** use a specific odd minute, never `0` or `*`.
+- **Misses and alerts:** pass `--alert-after 2`, so a source that fails once is retried instead of paging, and `--report`, so an alert says whose problem it is (`datasites_core/alerts.py`). A weekly workflow also needs a second `cron:` the next day that runs `--only-missed`, and `--due-slack P2D` on the regular run; copy `ingest-carbon.yml`. If you wrap a source's error in your own, raise it inside the `except` block: the runner looks for the HTTP error behind yours.
 - **Minutes budget:** the repo is private, so all ingest workflows together get 1,500 Actions minutes a month. Time a forced run of your site (`uv run datasites run <site> --target local --force`), add the billed minutes per run to `MINUTES_PER_RUN` in `scripts/verify/workflows.mjs`, and check the total still fits. Daily is the default. Anything more frequent needs a reason, and every-3-hours is the ceiling.
 
 ## Sources and licensing
