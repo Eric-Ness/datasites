@@ -76,6 +76,8 @@ def test_the_report_leads_with_the_worst_problem_and_keeps_the_run_link():
 @pytest.fixture
 def run(monkeypatch, contract, store, upstream, tmp_path):
     """datasites run over one dataset; returns (exit code, report)."""
+    for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"):
+        monkeypatch.delenv(name, raising=False)  # set in CI, where the report would end with a link to the run
     monkeypatch.setattr(cli, "_refs", lambda _target: [contract.ref])
     monkeypatch.setattr(cli, "load_contract", lambda _ref: contract)
     monkeypatch.setattr(cli, "open_store", lambda _target: store)
