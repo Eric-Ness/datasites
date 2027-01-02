@@ -2,6 +2,8 @@ name: ingest-water
 
 # Daily refresh of every waterdata.dev dataset. USGS daily values are re-read over the whole 400-day window
 # (provisional values are revised for months), so a run takes about 10 minutes rather than one.
+# --alert-after 2: a source that fails once keeps its last version, and the next day's run tries again; a second miss in
+# a row pages.
 # The schedule stays off until the repository variable INGEST_ENABLED is "true" (see docs/SETUP.md); manual runs
 # (Actions → Run workflow) always work, for example to fill the staging bucket.
 
@@ -59,7 +61,9 @@ jobs:
           uv run --frozen datasites run "${{ inputs.dataset || 'waterdata' }}"
           --target "${{ inputs.target || 'production' }}"
           ${{ inputs.force && '--force' || '' }}
+          --alert-after 2
           --summary "$GITHUB_STEP_SUMMARY"
+          --report "$RUNNER_TEMP/ingest-report.txt"
       - name: Ping tickharbor (result)
         if: always() && env.HC_URL != ''
-        run: curl -fsS -m 10 --retry 3 "$HC_URL/${{ job.status == 'success' && '0' || '1' }}" || true
+        run: bash ../.github/scripts/ping-result.sh "${{ job.status }}" "$RUNNER_TEMP/ingest-report.txt"

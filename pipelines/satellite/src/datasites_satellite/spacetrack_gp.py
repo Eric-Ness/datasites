@@ -64,6 +64,11 @@ class SpaceTrackError(RuntimeError):
     pass
 
 
+def _refused(res: httpx.Response) -> httpx.HTTPStatusError:
+    """The cause to chain, so the runner can tell that the source answered with an error."""
+    return httpx.HTTPStatusError(f"HTTP {res.status_code}", request=res.request, response=res)
+
+
 class RateLimiter:
     """Keeps a sliding window under Space-Track's documented limits (fewer than 30/min and 300/hour)."""
 
@@ -115,7 +120,7 @@ class SpaceTrack:
         res = self.client.post(LOGIN_PATH, data=self._credentials)
         self._credentials = {}
         if res.status_code != 200:
-            raise SpaceTrackError(f"Space-Track login answered HTTP {res.status_code}")
+            raise SpaceTrackError(f"Space-Track login answered HTTP {res.status_code}") from _refused(res)
         try:
             answer = res.json()
         except ValueError:
@@ -137,7 +142,7 @@ class SpaceTrack:
         self.limiter.wait()
         res = self.client.get(path)
         if res.status_code != 200:
-            raise SpaceTrackError(f"Space-Track query answered HTTP {res.status_code}: {res.text[:200]}")
+            raise SpaceTrackError(f"Space-Track query answered HTTP {res.status_code}: {res.text[:200]}") from _refused(res)
         body = res.content
         try:
             payload = json.loads(body)

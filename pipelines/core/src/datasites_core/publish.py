@@ -37,6 +37,7 @@ from typing import Any
 import polars as pl
 
 from . import __version__ as core_version
+from .alerts import redact
 from .contracts import Contract, site_contracts
 from .fetch import CollectContext, Fetched, Fetcher, fetch, http_date_to_iso
 from .layout import blob_key, catalog_key, manifest_key, raw_key, state_key, version_key
@@ -630,7 +631,7 @@ def run_dataset(
 
     except Exception as err:
         state["consecutive_failures"] += 1
-        state["last_error"] = f"{type(err).__name__}: {err}"[:500]
+        state["last_error"] = redact(f"{type(err).__name__}: {err}")[:500]  # public at /v1/status
         save_state(store, contract, state)
         raise
 

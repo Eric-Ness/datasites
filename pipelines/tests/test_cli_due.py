@@ -122,7 +122,7 @@ def test_a_wrapped_outage_counts_but_other_errors_alert_at_once(monkeypatch, con
         assert cli.upstream_down(wrapped)
     request = httpx.Request("GET", "https://x/")
     assert cli.upstream_down(httpx.HTTPStatusError("503", request=request, response=httpx.Response(503, request=request)))
-    assert not cli.upstream_down(httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request)))
+    assert cli.upstream_down(httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request)))
     _failing_run(monkeypatch, contract, store, ValueError("bad column"))
     assert cli.main(["run", contract.ref, "--alert-after", "2"]) == 1
 

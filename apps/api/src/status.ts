@@ -24,15 +24,18 @@ export interface DatasetStatus {
   last_error: string | null;
 }
 
+/** One line for the alert of a dataset whose data is overdue. */
+interface Overdue {
+  id: string;
+  message: string;
+}
+
 export interface SiteStatus {
   site: string;
   generated_at: string;
   overall: "ok" | "degraded";
   datasets: DatasetStatus[];
 }
-
-/** Statuses that are our problem and should page someone. "stale-upstream" is the source's problem. */
-const ALERTING = new Set<DatasetStatusValue>(["late", "failing", "blocked"]);
 
 /**
  * How far past twice check_every a dataset may go before it counts as late. GitHub starts scheduled workflows
@@ -46,6 +49,21 @@ function ageMs(iso: string | null, now: number): number {
   return iso ? now - Date.parse(iso) : Number.POSITIVE_INFINITY;
 }
 
+function isOverdue(entry: CatalogEntry, since: string | null, now: number): boolean {
+  return ageMs(since, now) > 2 * durationMs(entry.check_every) + LATE_GRACE_MS;
+}
+
+/**
+ * Whether the freshness check should page for a dataset: only once its data is overdue, whatever the reason. The ingest
+ * check pages for a failed or blocked run at once and says why; repeating that here sent two alerts for one problem
+ * (2026-11-04, 11-29 and 12-15). This is the backstop for a run that never happened, or a problem left alone too long.
+ */
+function shouldPage(entry: CatalogEntry, state: PipelineState | null, status: DatasetStatusValue, now: number): boolean {
+  if (status === "late") return true;
+  if (status !== "failing" && status !== "blocked") return false; // "stale-upstream" is the source's business
+  return !entry.current || isOverdue(entry, state?.last_success ?? null, now);
+}
+
 function classify(entry: CatalogEntry, state: PipelineState | null, now: number): DatasetStatusValue {
   if (entry.discontinued) return "discontinued";
   // In the catalog but never published: waiting on credentials, or the source has been down since day one.
@@ -54,7 +72,7 @@ function classify(entry: CatalogEntry, state: PipelineState | null, now: number)
   if (!state?.checked_at) return "pending";
   if (state.consecutive_failures >= 3) return "failing";
   if (state.blocked_version) return "blocked";
-  if (ageMs(state.checked_at, now) > 2 * durationMs(entry.check_every) + LATE_GRACE_MS) return "late";
+  if (isOverdue(entry, state.checked_at, now)) return "late";
   if (state.source_updated_at && ageMs(state.source_updated_at, now) > durationMs(entry.sla)) return "stale-upstream";
   return "ok";
 }
@@ -72,15 +90,29 @@ export function datasetStatus(entry: CatalogEntry, state: PipelineState | null, 
   };
 }
 
-export async function siteStatus(bucket: R2Bucket, siteId: string, now: number): Promise<SiteStatus> {
+async function readSite(bucket: R2Bucket, siteId: string): Promise<[CatalogEntry, PipelineState | null][]> {
   const catalog = await readJson<Catalog>(bucket, keys.catalog(siteId), TTL.catalog);
   const entries = catalog?.datasets ?? [];
   const states = await Promise.all(
     entries.map((entry) => readJson<PipelineState>(bucket, keys.state(siteId, entry.id), TTL.state)),
   );
-  const datasets = entries.map((entry, i) => datasetStatus(entry, states[i] ?? null, now));
+  return entries.map((entry, i) => [entry, states[i] ?? null]);
+}
+
+export async function siteStatus(bucket: R2Bucket, siteId: string, now: number): Promise<SiteStatus> {
+  const datasets = (await readSite(bucket, siteId)).map(([entry, state]) => datasetStatus(entry, state, now));
   const healthy = datasets.every((d) => ["ok", "discontinued", "unpublished"].includes(d.status));
   return { site: siteId, generated_at: new Date(now).toISOString(), overall: healthy ? "ok" : "degraded", datasets };
+}
+
+/** The site's datasets that should page, each with its status, last good check and last error. */
+async function overdueDatasets(bucket: R2Bucket, siteId: string, now: number): Promise<Overdue[]> {
+  return (await readSite(bucket, siteId)).flatMap(([entry, state]) => {
+    const { id, status, last_error } = datasetStatus(entry, state, now);
+    if (!shouldPage(entry, state, status, now)) return [];
+    const since = (status === "late" ? state?.checked_at : state?.last_success) ?? "never";
+    return [{ id, message: `${status}, last good check ${since}${last_error ? ` (${last_error})` : ""}` }];
+  });
 }
 
 /** Tries per ping, and how long each may take; tickharbor's grace (30 min) dwarfs the worst case (~16 s). */
@@ -118,25 +150,29 @@ export async function ping(base: string, suffix: "" | "/start" | "/fail", body?:
  */
 export const RECHECK_DELAYS_MS = [15_000, 45_000];
 
-/** Every site's status, re-checking those whose reads threw after each delay; a recovered site counts as checked. */
+/** Every site's overdue datasets, re-checking those whose reads threw after each delay; a recovered site counts as checked. */
 async function checkSites(
   bucket: R2Bucket,
   now: number,
   recheckDelaysMs: readonly number[],
-): Promise<PromiseSettledResult<SiteStatus>[]> {
-  const results = await Promise.allSettled(sites.map((site) => siteStatus(bucket, site.id, now)));
+): Promise<PromiseSettledResult<Overdue[]>[]> {
+  const results = await Promise.allSettled(sites.map((site) => overdueDatasets(bucket, site.id, now)));
   for (const delay of recheckDelaysMs) {
     const failed = results.flatMap((r, i) => (r.status === "rejected" ? [i] : []));
     if (!failed.length) break;
     console.warn(`freshness: ${failed.map((i) => sites[i]!.id).join(", ")} failed to read; re-checking in ${delay} ms`);
     await new Promise((resolve) => setTimeout(resolve, delay));
-    const again = await Promise.allSettled(failed.map((i) => siteStatus(bucket, sites[i]!.id, now)));
+    const again = await Promise.allSettled(failed.map((i) => overdueDatasets(bucket, sites[i]!.id, now)));
     failed.forEach((siteIndex, j) => {
       results[siteIndex] = again[j]!;
     });
   }
   return results;
 }
+
+export const FRESHNESS_MEANING =
+  "This is about old data, not the site being down: the API keeps serving the last good version. " +
+  '"check failed" means the API could not read its own storage, which visitors may notice.';
 
 /**
  * Cron: check every site and ping the tickharbor dead-man switch (a healthchecks.io-style ping URL) with the result.
@@ -161,17 +197,15 @@ export async function runFreshnessCheck(
         problems.push(`${siteId}: check failed (${reason})`);
         return;
       }
-      for (const d of result.value.datasets) {
-        if (ALERTING.has(d.status)) {
-          problems.push(`${siteId}/${d.id}: ${d.status}${d.last_error ? ` (${d.last_error})` : ""}`);
-        }
-      }
+      for (const d of result.value) problems.push(`${siteId}/${d.id}: ${d.message}`);
     });
   } catch (err) {
     problems.push(`freshness check crashed (${err instanceof Error ? err.message : String(err)})`);
   } finally {
     await started;
-    if (hc) await ping(hc, problems.length ? "/fail" : "", problems.join("\n") || "all datasets ok");
+    // The explanation goes last because tickharbor's alert shows the end of a long body.
+    const body = problems.length ? `${problems.join("\n")}\n\n${FRESHNESS_MEANING}` : "all datasets ok";
+    if (hc) await ping(hc, problems.length ? "/fail" : "", body);
   }
   return problems;
 }
